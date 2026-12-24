@@ -94,3 +94,72 @@ export function ensureDefaultBuildingsAndRoadsExist() {
     writeGeoJsonFile('campus_roads.geojson', { type: 'FeatureCollection', features: [] });
   }
 }
+
+interface ReverseGeocodeCacheEntry {
+  address: string | null;
+  expiresAt: number;
+}
+
+const reverseGeocodeCache = new Map<string, ReverseGeocodeCacheEntry>();
+const REVERSE_CACHE_TTL_MS = 1000 * 60 * 60 * 6; // 6 hours
+const REVERSE_CACHE_MAX_SIZE = 500;
+
+export async function reverseGeocodeCoords(
+  lat: number,
+  lng: number
+): Promise<{ address: string | null; provider: 'nominatim' | null }> {
+  const key = `${lat.toFixed(5)},${lng.toFixed(5)}`;
+  const now = Date.now();
+  const cached = reverseGeocodeCache.get(key);
+  if (cached && cached.expiresAt > now) {
+    return { address: cached.address, provider: cached.address ? 'nominatim' : null };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+
+  try {
+    const url = new URL('https://nominatim.openstreetmap.org/reverse');
+    url.searchParams.set('format', 'jsonv2');
+    url.searchParams.set('lat', String(lat));
+    url.searchParams.set('lon', String(lng));
+    url.searchParams.set('zoom', '19');
+    url.searchParams.set('addressdetails', '1');
+
+    const res = await fetch(url.toString(), {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        'Accept-Language': 'en',
+        'User-Agent': 'BMSITCampusTreeInventory/1.0',
+      },
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      return { address: null, provider: null };
+    }
+
+    const data = (await res.json()) as { display_name?: string; error?: string };
+    const displayName =
+      data && !data.error && typeof data.display_name === 'string' && data.display_name.trim()
+        ? data.display_name.trim().slice(0, 400)
+        : null;
+
+    if (reverseGeocodeCache.size >= REVERSE_CACHE_MAX_SIZE) {
+      const oldestKey = reverseGeocodeCache.keys().next().value;
+      if (oldestKey) reverseGeocodeCache.delete(oldestKey);
+    }
+    reverseGeocodeCache.set(key, {
+      address: displayName,
+      expiresAt: now + REVERSE_CACHE_TTL_MS,
+    });
+
+    return { address: displayName, provider: displayName ? 'nominatim' : null };
+  } catch {
+    return { address: null, provider: null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+

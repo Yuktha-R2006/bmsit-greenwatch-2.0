@@ -46,6 +46,7 @@ export interface TreeRecord {
   latitude: number;
   longitude: number;
   gps_accuracy_m: number | null;
+  location_address?: string | null;
   planted_date: string | null;
   is_newly_planted: number;
   current_girth_cm: number;
@@ -92,6 +93,7 @@ export interface SurveyRecord {
   status: string;
   condition_notes: string | null;
   gps_accuracy_m: number | null;
+  location_address?: string | null;
   latitude: number;
   longitude: number;
   verification_status: 'Pending' | 'Approved' | 'Rejected';

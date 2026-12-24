@@ -12,6 +12,35 @@ import { createApiRouter } from './server/routes.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
 
+const EXPLICIT_ALLOWED_ORIGINS = new Set<string>([
+  'https://bmsit-greenwatch-20.vercel.app',
+  'https://bmsit-greenwatch-2-0.onrender.com',
+  ...String(process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim().replace(/\/+$/, ''))
+    .filter(Boolean),
+]);
+
+function isAllowedOrigin(origin: string | undefined): boolean {
+  if (!origin) return true;
+  const clean = origin.trim().replace(/\/+$/, '');
+  if (EXPLICIT_ALLOWED_ORIGINS.has(clean)) return true;
+  try {
+    const parsed = new URL(clean);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host.endsWith('.vercel.app') ||
+      host.endsWith('.onrender.com') ||
+      host.endsWith('.run.app') ||
+      host === 'localhost' ||
+      host === '127.0.0.1'
+    );
+  } catch {
+    return false;
+  }
+}
+
 async function startServer() {
   await connectToMongoDB();
   await ensureMongoIndexes();
@@ -19,6 +48,24 @@ async function startServer() {
 
   const app = express();
   app.set('trust proxy', 1);
+
+  // CORS for split Vercel frontend + Render backend + local dev
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && isAllowedOrigin(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+      res.setHeader('Access-Control-Max-Age', '86400');
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   app.use(express.json({ limit: '5mb' }));
 
   // Serve uploaded tree photos safely from UPLOADS_DIR

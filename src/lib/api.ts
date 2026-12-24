@@ -1,6 +1,41 @@
 // In-memory auth token only (never stored in localStorage or sessionStorage)
 let inMemoryToken: string | null = null;
 
+function normalizeBaseUrl(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  return trimmed.replace(/\/api$/i, '');
+}
+
+const rawEnvApiUrl =
+  typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL
+    ? String(import.meta.env.VITE_API_URL)
+    : '';
+
+export const API_BASE_URL = normalizeBaseUrl(rawEnvApiUrl);
+
+export function resolveApiUrl(path: string): string {
+  if (!path) return path;
+  if (/^(https?:\/\/|wss?:\/\/|blob:|data:)/i.test(path)) {
+    return path;
+  }
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  return API_BASE_URL ? `${API_BASE_URL}${normalizedPath}` : normalizedPath;
+}
+
+export function resolveWsUrl(): string {
+  if (API_BASE_URL) {
+    try {
+      const parsed = new URL(API_BASE_URL);
+      const wsProto = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
+      return `${wsProto}//${parsed.host}/ws`;
+    } catch {
+      // Fall through to window.location if VITE_API_URL is malformed
+    }
+  }
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${window.location.host}/ws`;
+}
+
 export function setAuthToken(token: string | null) {
   inMemoryToken = token;
 }
@@ -18,7 +53,8 @@ export async function apiFetch<T = any>(url: string, options: RequestInit = {}):
     headers.set('Content-Type', 'application/json');
   }
 
-  const res = await fetch(url, {
+  const resolvedUrl = resolveApiUrl(url);
+  const res = await fetch(resolvedUrl, {
     ...options,
     headers,
   });
@@ -54,7 +90,7 @@ export async function fetchAuthenticatedImageBlob(
     headers.set('Authorization', `Bearer ${inMemoryToken}`);
   }
 
-  const res = await fetch(url, {
+  const res = await fetch(resolveApiUrl(url), {
     method: 'GET',
     headers,
     signal,

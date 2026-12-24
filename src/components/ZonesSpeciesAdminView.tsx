@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Plus, Trash2, Upload, UserPlus } from 'lucide-react';
-import { apiFetch } from '../lib/api';
+import { apiFetch, resolveApiUrl } from '../lib/api';
 import type { Species, User, UserRole, Zone } from '../types';
 
 interface ZonesSpeciesAdminViewProps {
@@ -558,7 +558,7 @@ export const ZonesSpeciesAdminView: React.FC<ZonesSpeciesAdminViewProps> = ({
                 </p>
                 <div className="flex items-center justify-between gap-2">
                   <a
-                    href={`/api/geojson/${layer}`}
+                    href={resolveApiUrl(`/api/geojson/${layer}`)}
                     download={`campus_${layer}.geojson`}
                     className="inline-flex min-h-[34px] items-center text-xs font-medium text-[#14532D] hover:underline"
                   >

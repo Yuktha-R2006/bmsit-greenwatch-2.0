@@ -1,11 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   Camera,
   CheckCircle2,
+  Compass,
   Edit3,
+  Loader2,
+  MapPin,
   Minus,
   Plus,
+  RotateCcw,
   ScanSearch,
   Trash2,
   TrendingDown,
@@ -15,6 +20,16 @@ import {
 import { AIHealthAnalysisPanel } from './AIHealthAnalysisPanel';
 import { AuthenticatedImage } from './AuthenticatedImage';
 import { apiFetch } from '../lib/api';
+import {
+  classifyGpsAccuracy,
+  GOOD_GPS_ACCURACY_M,
+  parseCoordInput,
+  POOR_GPS_ACCURACY_M,
+  requestHighAccuracyLocation,
+  reverseGeocodeLocation,
+  type GpsErrorInfo,
+  type GpsReading,
+} from '../lib/geolocation';
 import { saveOfflineDraft } from '../lib/offlineDb';
 import {
   estimateCarbonStorageKg,
@@ -93,6 +108,14 @@ export const TreeDetailView: React.FC<TreeDetailViewProps> = ({
   const [editZoneId, setEditZoneId] = useState<string>('');
   const [editLat, setEditLat] = useState<string>('');
   const [editLng, setEditLng] = useState<string>('');
+  const [editGpsAccuracy, setEditGpsAccuracy] = useState<string>('');
+  const [editLocationAddress, setEditLocationAddress] = useState<string>('');
+  const [editGpsLoading, setEditGpsLoading] = useState(false);
+  const [editGpsError, setEditGpsError] = useState<GpsErrorInfo | null>(null);
+  const [editGpsStatus, setEditGpsStatus] = useState<string | null>(null);
+  const [editPoorReading, setEditPoorReading] = useState<GpsReading | null>(null);
+  const [editGeocoding, setEditGeocoding] = useState(false);
+  const [editGeocodeNotice, setEditGeocodeNotice] = useState<string | null>(null);
   const [editGirth, setEditGirth] = useState<string>('');
   const [editHeight, setEditHeight] = useState<string>('');
   const [editCanopy, setEditCanopy] = useState<string>('');
@@ -121,6 +144,12 @@ export const TreeDetailView: React.FC<TreeDetailViewProps> = ({
       setEditZoneId(res.tree.zone_id ? String(res.tree.zone_id) : '');
       setEditLat(String(res.tree.latitude));
       setEditLng(String(res.tree.longitude));
+      setEditGpsAccuracy(res.tree.gps_accuracy_m !== null && res.tree.gps_accuracy_m !== undefined ? String(res.tree.gps_accuracy_m) : '');
+      setEditLocationAddress(res.tree.location_address || '');
+      setEditGpsError(null);
+      setEditGpsStatus(null);
+      setEditPoorReading(null);
+      setEditGeocodeNotice(null);
       setEditGirth(String(res.tree.current_girth_cm));
       setEditHeight(String(res.tree.current_height_m));
       setEditCanopy(String(res.tree.current_canopy_m));
@@ -228,9 +257,78 @@ export const TreeDetailView: React.FC<TreeDetailViewProps> = ({
     }
   }
 
+  async function runEditReverseGeocode(lat: number, lng: number) {
+    if (!navigator.onLine) {
+      setEditGeocodeNotice('Offline: readable address lookup unavailable. GPS coordinates kept.');
+      return;
+    }
+    setEditGeocoding(true);
+    setEditGeocodeNotice(null);
+    const result = await reverseGeocodeLocation(lat, lng);
+    setEditGeocoding(false);
+    if (result.address) {
+      setEditLocationAddress(result.address);
+    } else if (result.unavailableReason) {
+      setEditGeocodeNotice(result.unavailableReason);
+    }
+  }
+
+  function applyEditGpsReading(reading: GpsReading, forced = false) {
+    setEditLat(String(reading.latitude));
+    setEditLng(String(reading.longitude));
+    setEditGpsAccuracy(String(reading.accuracy));
+    setEditGpsError(null);
+    setEditPoorReading(null);
+    if (reading.level === 'high') {
+      setEditGpsStatus(`High-accuracy GPS locked (±${reading.accuracy} m).`);
+    } else if (reading.level === 'moderate') {
+      setEditGpsStatus(`GPS updated with moderate accuracy (±${reading.accuracy} m).`);
+    } else {
+      setEditGpsStatus(
+        forced
+          ? `Using low-accuracy GPS reading (±${reading.accuracy} m) as requested.`
+          : `GPS accuracy is poor (±${reading.accuracy} m).`
+      );
+    }
+    void runEditReverseGeocode(reading.latitude, reading.longitude);
+  }
+
+  async function handleEditDetectGps() {
+    setEditGpsLoading(true);
+    setEditGpsError(null);
+    setEditPoorReading(null);
+    setEditGpsStatus('Requesting high-accuracy GPS location...');
+    try {
+      const reading = await requestHighAccuracyLocation(15000);
+      if (reading.level === 'poor') {
+        setEditPoorReading(reading);
+        setEditGpsStatus(
+          `GPS accuracy is too poor (±${reading.accuracy} m > ${POOR_GPS_ACCURACY_M} m) to accept automatically.`
+        );
+        return;
+      }
+      applyEditGpsReading(reading, false);
+    } catch (err: any) {
+      const info: GpsErrorInfo =
+        err && typeof err.message === 'string' && err.code
+          ? err
+          : { code: 'unknown', message: 'Unable to detect device GPS location. Please try again.' };
+      setEditGpsError(info);
+      setEditGpsStatus(null);
+    } finally {
+      setEditGpsLoading(false);
+    }
+  }
+
   async function handleSaveEdit(e: React.FormEvent) {
     e.preventDefault();
     if (!tree) return;
+    const parsedLat = parseCoordInput(editLat, -90, 90);
+    const parsedLng = parseCoordInput(editLng, -180, 180);
+    if (parsedLat === null || parsedLng === null) {
+      setFeedback('Error: Valid latitude (-90 to 90) and longitude (-180 to 180) are required.');
+      return;
+    }
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -240,8 +338,10 @@ export const TreeDetailView: React.FC<TreeDetailViewProps> = ({
           physical_tag_no: editTagNo,
           species_id: editSpeciesId,
           zone_id: editZoneId ? Number(editZoneId) : null,
-          latitude: Number(editLat),
-          longitude: Number(editLng),
+          latitude: parsedLat,
+          longitude: parsedLng,
+          gps_accuracy_m: editGpsAccuracy.trim() !== '' ? Number(editGpsAccuracy) : null,
+          location_address: editLocationAddress.trim() || null,
           current_girth_cm: Number(editGirth),
           current_height_m: Number(editHeight),
           current_canopy_m: Number(editCanopy || 0),
@@ -468,6 +568,21 @@ export const TreeDetailView: React.FC<TreeDetailViewProps> = ({
             <div className="font-mono text-sm font-medium text-slate-800 tabular-nums">{tree.longitude.toFixed(6)}</div>
           </div>
         </div>
+        {(tree.location_address || tree.gps_accuracy_m !== null) && (
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-slate-50 px-3.5 py-2 text-xs text-slate-600">
+            {tree.location_address && (
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-[#14532D]" />
+                <span>{tree.location_address}</span>
+              </span>
+            )}
+            {tree.gps_accuracy_m !== null && (
+              <span className="font-mono text-[11px] text-slate-500">
+                GPS accuracy: ±{tree.gps_accuracy_m} m
+              </span>
+            )}
+          </div>
+        )}
 
         {canVerify && tree.verification_status === 'Pending' && (
           <div className="mt-5 flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -551,29 +666,153 @@ export const TreeDetailView: React.FC<TreeDetailViewProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600">Latitude</label>
-              <input
-                type="number"
-                step="0.0000001"
-                required
-                value={editLat}
-                onChange={(e) => setEditLat(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-2.5 py-2 font-mono text-xs"
-              />
+          {/* GPS Detection & Reverse-Geocoded Address */}
+          <div className="space-y-2.5 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
+                <MapPin className="h-3.5 w-3.5 text-[#14532D]" />
+                GPS Coordinates &amp; Location Address
+              </div>
+              <button
+                type="button"
+                disabled={editGpsLoading}
+                onClick={handleEditDetectGps}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#14532D] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#166534] disabled:opacity-60"
+              >
+                {editGpsLoading ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : editGpsError || editPoorReading ? (
+                  <RotateCcw className="h-3 w-3" />
+                ) : (
+                  <Compass className="h-3 w-3" />
+                )}
+                {editGpsLoading ? 'Detecting GPS...' : editGpsError || editPoorReading ? 'Retry Location' : 'Update from Device GPS'}
+              </button>
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600">Longitude</label>
-              <input
-                type="number"
-                step="0.0000001"
-                required
-                value={editLng}
-                onChange={(e) => setEditLng(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-2.5 py-2 font-mono text-xs"
-              />
+
+            {editGpsStatus && !editGpsError && !editPoorReading && (
+              <p className="text-[11px] text-slate-600">{editGpsStatus}</p>
+            )}
+
+            {editGpsError && (
+              <div className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-[11px] text-red-900">
+                <div className="flex items-start gap-1.5">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-700" />
+                  <span>{editGpsError.message}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleEditDetectGps}
+                  className="rounded border border-red-300 bg-white px-2 py-0.5 font-semibold text-red-800 hover:bg-red-100"
+                >
+                  Retry Location
+                </button>
+              </div>
+            )}
+
+            {editPoorReading && (
+              <div className="space-y-1.5 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-[11px] text-amber-950">
+                <div className="flex items-start gap-1.5">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
+                  <span>
+                    Poor GPS accuracy (±{editPoorReading.accuracy} m &gt; {POOR_GPS_ACCURACY_M} m). Reading{' '}
+                    <span className="font-mono">{editPoorReading.latitude.toFixed(6)}, {editPoorReading.longitude.toFixed(6)}</span>{' '}
+                    was not applied automatically.
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2 pl-5">
+                  <button
+                    type="button"
+                    onClick={handleEditDetectGps}
+                    className="rounded bg-[#14532D] px-2.5 py-1 font-semibold text-white hover:bg-[#166534]"
+                  >
+                    Retry Location
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyEditGpsReading(editPoorReading, true)}
+                    className="rounded border border-amber-400 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100"
+                  >
+                    Use This Reading Anyway
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {(() => {
+              const acc = parseFloat(editGpsAccuracy);
+              const lvl = Number.isFinite(acc) ? classifyGpsAccuracy(acc) : null;
+              if (lvl === 'moderate' && !editPoorReading) {
+                return (
+                  <p className="text-[11px] text-amber-800">
+                    Moderate accuracy (±{acc} m, above {GOOD_GPS_ACCURACY_M} m). Consider retrying outdoors for a tighter fix.
+                  </p>
+                );
+              }
+              return null;
+            })()}
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-slate-600">Latitude</label>
+                <input
+                  type="number"
+                  step="0.0000001"
+                  required
+                  value={editLat}
+                  onChange={(e) => setEditLat(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 font-mono text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-slate-600">Longitude</label>
+                <input
+                  type="number"
+                  step="0.0000001"
+                  required
+                  value={editLng}
+                  onChange={(e) => setEditLng(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 font-mono text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-slate-600">GPS Accuracy (m)</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  value={editGpsAccuracy}
+                  onChange={(e) => setEditGpsAccuracy(e.target.value)}
+                  placeholder="Optional"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 font-mono text-xs"
+                />
+              </div>
             </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-[11px] font-medium text-slate-600">
+                  Readable Location / Address{' '}
+                  <span className="font-normal text-slate-400">(editable — does not alter GPS coordinates)</span>
+                </label>
+                {editGeocoding && (
+                  <span className="inline-flex items-center gap-1 text-[10px] text-[#14532D]">
+                    <Loader2 className="h-3 w-3 animate-spin" /> Looking up...
+                  </span>
+                )}
+              </div>
+              <input
+                type="text"
+                value={editLocationAddress}
+                onChange={(e) => setEditLocationAddress(e.target.value)}
+                placeholder="Enter or refine readable address / landmark..."
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
+              />
+              {editGeocodeNotice && <p className="text-[11px] text-amber-800">{editGeocodeNotice}</p>}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-600">Girth (cm)</label>
               <input

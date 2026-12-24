@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ImageOff, Lock, RefreshCw, ShieldAlert } from 'lucide-react';
-import { fetchAuthenticatedImageBlob, getAuthToken, MediaFetchError } from '../lib/api';
+import { fetchAuthenticatedImageBlob, getAuthToken, MediaFetchError, resolveApiUrl } from '../lib/api';
 
 interface AuthenticatedImageProps {
   src: string;
@@ -17,6 +17,13 @@ type LoadState =
 
 function isProtectedMediaUrl(url: string): boolean {
   return typeof url === 'string' && url.startsWith('/api/media/');
+}
+
+function resolveDisplaySrc(url: string): string {
+  if (typeof url === 'string' && (url.startsWith('/uploads/') || url.startsWith('/api/'))) {
+    return resolveApiUrl(url);
+  }
+  return url;
 }
 
 function getFriendlyErrorMessage(code: number, fallback: string, hasToken: boolean): string {
@@ -42,12 +49,12 @@ export const AuthenticatedImage: React.FC<AuthenticatedImageProps> = ({
   const currentToken = needsAuthFetch ? getAuthToken() : null;
   const [retryTick, setRetryTick] = useState(0);
   const [state, setState] = useState<LoadState>(() =>
-    needsAuthFetch ? { status: 'loading' } : { status: 'ready', objectUrl: src }
+    needsAuthFetch ? { status: 'loading' } : { status: 'ready', objectUrl: resolveDisplaySrc(src) }
   );
 
   useEffect(() => {
     if (!needsAuthFetch) {
-      setState({ status: 'ready', objectUrl: src });
+      setState({ status: 'ready', objectUrl: resolveDisplaySrc(src) });
       return;
     }
 

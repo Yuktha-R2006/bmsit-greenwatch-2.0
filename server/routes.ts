@@ -20,6 +20,7 @@ import {
   haversineDistanceMeters,
   isInsideCampusBoundary,
   readGeoJsonFile,
+  reverseGeocodeCoords,
   writeGeoJsonFile,
 } from './geo.ts';
 import {
@@ -414,8 +415,10 @@ export function createApiRouter() {
         const isAllowedProto = parsed.protocol === 'https:' || parsed.protocol === 'http:';
         const isSameHost = Boolean(reqHost && parsed.host.toLowerCase() === reqHost.toLowerCase());
         const isRunApp = parsed.hostname.endsWith('.run.app');
+        const isVercel = parsed.hostname.endsWith('.vercel.app');
+        const isRender = parsed.hostname.endsWith('.onrender.com');
         const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
-        if (isAllowedProto && (isSameHost || isRunApp || isLocal)) {
+        if (isAllowedProto && (isSameHost || isRunApp || isVercel || isRender || isLocal)) {
           return parsed.origin;
         }
       } catch {
@@ -1176,12 +1179,41 @@ export function createApiRouter() {
     })
   );
 
+  const parseCoordinate = (raw: unknown, min: number, max: number): number | null => {
+    if (raw === undefined || raw === null) return null;
+    const str = String(raw).trim();
+    if (!str) return null;
+    const n = Number(str);
+    if (!Number.isFinite(n) || n < min || n > max) return null;
+    return n;
+  };
+
+  const sanitizeLocationAddress = (raw: unknown): string | null => {
+    if (raw === undefined || raw === null) return null;
+    const str = String(raw).trim();
+    return str ? str.slice(0, 400) : null;
+  };
+
+  router.get(
+    '/geo/reverse-geocode',
+    asyncHandler(async (req, res) => {
+      const lat = parseCoordinate(req.query.lat, -90, 90);
+      const lng = parseCoordinate(req.query.lng, -180, 180);
+      if (lat === null || lng === null) {
+        res.status(400).json({ error: 'Valid latitude (-90 to 90) and longitude (-180 to 180) are required' });
+        return;
+      }
+      const result = await reverseGeocodeCoords(lat, lng);
+      res.json(result);
+    })
+  );
+
   router.post(
     '/trees/validate-location',
     asyncHandler(async (req, res) => {
-      const lat = Number(req.body?.latitude);
-      const lng = Number(req.body?.longitude);
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      const lat = parseCoordinate(req.body?.latitude, -90, 90);
+      const lng = parseCoordinate(req.body?.longitude, -180, 180);
+      if (lat === null || lng === null) {
         res.status(400).json({ error: 'Valid latitude and longitude required' });
         return;
       }
@@ -1404,15 +1436,24 @@ export function createApiRouter() {
         return n;
       };
 
-      const speciesId = Number(body.species_id);
-      const lat = Number(body.latitude);
-      const lng = Number(body.longitude);
+      const rawSpeciesId =
+        body.species_id !== undefined && body.species_id !== null ? String(body.species_id).trim() : '';
+      const parsedSpeciesId = rawSpeciesId !== '' && rawSpeciesId !== '__custom__' ? Number(rawSpeciesId) : null;
+      const customCommonName =
+        typeof body.custom_common_name === 'string' ? body.custom_common_name.trim().slice(0, 120) : '';
+      const customScientificRaw =
+        typeof body.custom_scientific_name === 'string' ? body.custom_scientific_name.trim().slice(0, 140) : '';
+      const lat = parseCoordinate(body.latitude, -90, 90);
+      const lng = parseCoordinate(body.longitude, -180, 180);
       const girthCmOpt = parseOptionalPositive(body.girth_cm);
       const heightMOpt = parseOptionalPositive(body.height_m);
       const canopyMOpt = parseOptionalPositive(body.canopy_spread_m);
       const physicalTagNo = body.physical_tag_no ? String(body.physical_tag_no).trim() : null;
       const healthScore = Number(body.health_score);
-      const gpsAccuracy = body.gps_accuracy_m !== undefined && body.gps_accuracy_m !== '' ? Number(body.gps_accuracy_m) : null;
+      const rawGpsAcc = body.gps_accuracy_m !== undefined && body.gps_accuracy_m !== null ? String(body.gps_accuracy_m).trim() : '';
+      const gpsAccuracyNum = rawGpsAcc !== '' ? Number(rawGpsAcc) : null;
+      const gpsAccuracy = gpsAccuracyNum !== null && Number.isFinite(gpsAccuracyNum) && gpsAccuracyNum >= 0 ? gpsAccuracyNum : null;
+      const locationAddress = sanitizeLocationAddress(body.location_address);
       const surveyDateRaw = body.survey_date ? String(body.survey_date) : new Date().toISOString();
       const surveyDate = parseDateInput(surveyDateRaw);
       const conditionNotes = body.condition_notes ? String(body.condition_notes).trim() : null;
@@ -1426,8 +1467,9 @@ export function createApiRouter() {
         status = 'Newly Planted';
       }
 
-      if (!Number.isFinite(speciesId) || !Number.isFinite(lat) || !Number.isFinite(lng)) {
-        res.status(400).json({ error: 'Species and GPS coordinates are required' });
+      const hasValidSpeciesId = parsedSpeciesId !== null && Number.isFinite(parsedSpeciesId) && parsedSpeciesId > 0;
+      if ((!hasValidSpeciesId && !customCommonName) || lat === null || lng === null) {
+        res.status(400).json({ error: 'Species (selected or identified name) and valid GPS coordinates (latitude -90..90, longitude -180..180) are required' });
         return;
       }
       if (girthCmOpt === null || heightMOpt === null || canopyMOpt === null) {
@@ -1490,10 +1532,73 @@ export function createApiRouter() {
           ? body.ai_health_category.trim().slice(0, 40)
           : null;
 
-      const spDoc = await speciesCol.findOne({ legacyId: speciesId }, { projection: { _id: 1 } });
-      if (!spDoc) {
-        res.status(400).json({ error: 'Selected species does not exist' });
-        return;
+      let speciesId = hasValidSpeciesId ? parsedSpeciesId! : 0;
+      let spDoc: any = null;
+      if (hasValidSpeciesId) {
+        spDoc = await speciesCol.findOne({ legacyId: speciesId }, { projection: { _id: 1, legacyId: 1 } });
+        if (!spDoc) {
+          res.status(400).json({ error: 'Selected species does not exist' });
+          return;
+        }
+      } else {
+        const cleanSci =
+          customScientificRaw &&
+          !/^(unknown|not clearly identifiable|unidentified|n\/a)$/i.test(customScientificRaw)
+            ? customScientificRaw
+            : customCommonName;
+        const escRx = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        spDoc = await speciesCol.findOne(
+          {
+            $or: [
+              { scientificName: { $regex: `^${escRx(cleanSci)}$`, $options: 'i' } },
+              { commonName: { $regex: `^${escRx(customCommonName)}$`, $options: 'i' } },
+            ],
+          },
+          { projection: { _id: 1, legacyId: 1 } }
+        );
+        if (!spDoc) {
+          const spNow = new Date();
+          try {
+            const createdSp = await insertWithAutoLegacyId('species', (id) => ({
+              legacyId: id,
+              commonName: customCommonName,
+              scientificName: cleanSci,
+              family: null,
+              nativeStatus: 'Unknown',
+              avgCanopyM: canopyM > 0 ? canopyM : null,
+              description: aiSpeciesDetected
+                ? `Auto-added from AI tree identification (${aiSpeciesDetected}).`
+                : 'Added during tree registration.',
+              createdAt: spNow,
+              updatedAt: spNow,
+              createdAtRaw: spNow.toISOString(),
+              updatedAtRaw: spNow.toISOString(),
+            }));
+            spDoc = { _id: createdSp.doc._id, legacyId: createdSp.legacyId };
+            await logMongoAudit({
+              userId: req.user!.id,
+              userName: req.user!.name,
+              action: 'CREATE_SPECIES',
+              entityType: 'species',
+              entityId: createdSp.legacyId,
+              details: `Auto-registered species: ${customCommonName} (${cleanSci})`,
+            });
+            broadcastEvent({
+              type: 'catalog:updated',
+              actorName: req.user!.name,
+              summary: `Added species ${customCommonName}`,
+            });
+          } catch (spErr: any) {
+            if (spErr?.code === 11000) {
+              spDoc = await speciesCol.findOne(
+                { scientificName: { $regex: `^${escRx(cleanSci)}$`, $options: 'i' } },
+                { projection: { _id: 1, legacyId: 1 } }
+              );
+            }
+            if (!spDoc) throw spErr;
+          }
+        }
+        speciesId = Number(spDoc.legacyId);
       }
 
       let zoneLegacyId: number | null = null;
@@ -1533,6 +1638,7 @@ export function createApiRouter() {
         longitude: lng,
         location: { type: 'Point', coordinates: [lng, lat] },
         gpsAccuracyM: gpsAccuracy,
+        locationAddress,
         plantedDate: isNewlyPlanted ? surveyDateRaw.slice(0, 10) : null,
         isNewlyPlanted,
         currentGirthCm: girthCm,
@@ -1581,6 +1687,7 @@ export function createApiRouter() {
         status,
         conditionNotes,
         gpsAccuracyM: gpsAccuracy,
+        locationAddress,
         latitude: lat,
         longitude: lng,
         location: { type: 'Point', coordinates: [lng, lat] },
@@ -1804,8 +1911,28 @@ export function createApiRouter() {
         }
       }
 
-      const nextLat = b.latitude !== undefined ? Number(b.latitude) : Number(tree.latitude);
-      const nextLng = b.longitude !== undefined ? Number(b.longitude) : Number(tree.longitude);
+      const nextLat = b.latitude !== undefined ? parseCoordinate(b.latitude, -90, 90) : Number(tree.latitude);
+      const nextLng = b.longitude !== undefined ? parseCoordinate(b.longitude, -180, 180) : Number(tree.longitude);
+      if (nextLat === null || nextLng === null) {
+        res.status(400).json({ error: 'Valid GPS coordinates (latitude -90..90, longitude -180..180) are required' });
+        return;
+      }
+      let nextGpsAccuracy = tree.gpsAccuracyM ?? null;
+      if (b.gps_accuracy_m !== undefined) {
+        const rawAcc = b.gps_accuracy_m === null ? '' : String(b.gps_accuracy_m).trim();
+        if (rawAcc === '') {
+          nextGpsAccuracy = null;
+        } else {
+          const parsedAcc = Number(rawAcc);
+          if (!Number.isFinite(parsedAcc) || parsedAcc < 0) {
+            res.status(400).json({ error: 'GPS accuracy must be a non-negative number' });
+            return;
+          }
+          nextGpsAccuracy = parsedAcc;
+        }
+      }
+      const nextLocationAddress =
+        b.location_address !== undefined ? sanitizeLocationAddress(b.location_address) : (tree.locationAddress ?? null);
       const nextGirth = b.current_girth_cm !== undefined ? Number(b.current_girth_cm) : Number(tree.currentGirthCm);
       const nextDiameter = Number((nextGirth / Math.PI).toFixed(2));
       const now = new Date();
@@ -1827,6 +1954,8 @@ export function createApiRouter() {
             latitude: nextLat,
             longitude: nextLng,
             location: { type: 'Point', coordinates: [nextLng, nextLat] },
+            gpsAccuracyM: nextGpsAccuracy,
+            locationAddress: nextLocationAddress,
             currentGirthCm: nextGirth,
             currentDiameterCm: nextDiameter,
             currentHeightM: b.current_height_m !== undefined ? Number(b.current_height_m) : Number(tree.currentHeightM),
@@ -1955,10 +2084,25 @@ export function createApiRouter() {
       const healthScore = Number(b.health_score);
       const surveyDateRaw = b.survey_date ? String(b.survey_date) : new Date().toISOString();
       const surveyDate = parseDateInput(surveyDateRaw);
+      const rawSurveyAcc = b.gps_accuracy_m !== undefined && b.gps_accuracy_m !== null ? String(b.gps_accuracy_m).trim() : '';
       const gpsAccuracy =
-        b.gps_accuracy_m !== undefined && b.gps_accuracy_m !== '' ? Number(b.gps_accuracy_m) : (tree.gpsAccuracyM ?? null);
-      const lat = b.latitude !== undefined && b.latitude !== '' ? Number(b.latitude) : Number(tree.latitude);
-      const lng = b.longitude !== undefined && b.longitude !== '' ? Number(b.longitude) : Number(tree.longitude);
+        rawSurveyAcc !== '' && Number.isFinite(Number(rawSurveyAcc)) && Number(rawSurveyAcc) >= 0
+          ? Number(rawSurveyAcc)
+          : (tree.gpsAccuracyM ?? null);
+      const lat =
+        b.latitude !== undefined && String(b.latitude).trim() !== ''
+          ? parseCoordinate(b.latitude, -90, 90)
+          : Number(tree.latitude);
+      const lng =
+        b.longitude !== undefined && String(b.longitude).trim() !== ''
+          ? parseCoordinate(b.longitude, -180, 180)
+          : Number(tree.longitude);
+      const locationAddress =
+        b.location_address !== undefined ? sanitizeLocationAddress(b.location_address) : (tree.locationAddress ?? null);
+      if (lat === null || lng === null) {
+        res.status(400).json({ error: 'Valid GPS coordinates (latitude -90..90, longitude -180..180) are required' });
+        return;
+      }
       let status = b.status && VALID_STATUSES.includes(String(b.status)) ? String(b.status) : 'Alive';
       if (healthScore === 0 && !DEAD_STATUSES.has(status)) status = 'Dead';
 
@@ -1998,6 +2142,7 @@ export function createApiRouter() {
         status,
         conditionNotes,
         gpsAccuracyM: gpsAccuracy,
+        locationAddress,
         latitude: lat,
         longitude: lng,
         location: { type: 'Point', coordinates: [lng, lat] },

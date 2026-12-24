@@ -19,7 +19,17 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { apiFetch } from '../lib/api';
+import { apiFetch, resolveApiUrl } from '../lib/api';
+import {
+  classifyGpsAccuracy,
+  GOOD_GPS_ACCURACY_M,
+  parseCoordInput,
+  POOR_GPS_ACCURACY_M,
+  requestHighAccuracyLocation,
+  reverseGeocodeLocation,
+  type GpsErrorInfo,
+  type GpsReading,
+} from '../lib/geolocation';
 import { optimizeTreeImageForUpload } from '../lib/imageResize';
 import { saveOfflineDraft } from '../lib/offlineDb';
 import {
@@ -50,55 +60,109 @@ const PHOTO_CATEGORIES = [
 
 const MAX_FIELD_AI_PHOTOS = 6;
 
+function isValidIdentifiedName(val: string | null | undefined): boolean {
+  if (!val) return false;
+  const norm = val.trim().toLowerCase();
+  if (!norm) return false;
+  return ![
+    'unknown',
+    'unable to identify clearly',
+    'not clearly identifiable',
+    'unidentified',
+    'n/a',
+    'none',
+  ].includes(norm);
+}
+
+function normalizeSpeciesText(val: string): string {
+  return val
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\b(sp|spp|var|subsp|cf|aff|l|linn)\.?$/g, ' ')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractBinomial(scientific: string): string {
+  const words = normalizeSpeciesText(scientific).split(' ').filter(Boolean);
+  return words.length >= 2 ? `${words[0]} ${words[1]}` : words[0] || '';
+}
+
 function findMatchingSpecies(
   speciesList: Species[],
   detectedCommon: string,
   detectedScientific: string
 ): Species | null {
-  const sci = detectedScientific.trim().toLowerCase();
-  const com = detectedCommon.trim().toLowerCase();
-  if (!sci && !com) return null;
-  if (sci === 'unknown' && com === 'unable to identify clearly') return null;
+  const sciValid = isValidIdentifiedName(detectedScientific);
+  const comValid = isValidIdentifiedName(detectedCommon);
+  if (!sciValid && !comValid) return null;
 
-  if (sci) {
-    const exactSci = speciesList.find((s) => s.scientific_name.trim().toLowerCase() === sci);
+  const sciNorm = sciValid ? normalizeSpeciesText(detectedScientific) : '';
+  const sciBinomial = sciValid ? extractBinomial(detectedScientific) : '';
+  const comAliases = comValid
+    ? detectedCommon
+        .split(/[/,;]+|\(([^)]+)\)/)
+        .map((s) => normalizeSpeciesText(s || ''))
+        .filter((s) => s.length >= 3)
+    : [];
+
+  // 1. Exact normalized scientific name
+  if (sciNorm) {
+    const exactSci = speciesList.find((s) => normalizeSpeciesText(s.scientific_name) === sciNorm);
     if (exactSci) return exactSci;
-    const partialSci = speciesList.find((s) => {
-      const target = s.scientific_name.trim().toLowerCase();
-      return target && (sci.includes(target) || target.includes(sci));
-    });
-    if (partialSci) return partialSci;
   }
 
-  if (com) {
-    const exactCom = speciesList.find((s) => s.common_name.trim().toLowerCase() === com);
-    if (exactCom) return exactCom;
+  // 2. Exact genus + species binomial match (handles author suffixes like "Mangifera indica L.")
+  if (sciBinomial && sciBinomial.includes(' ')) {
+    const binMatch = speciesList.find((s) => extractBinomial(s.scientific_name) === sciBinomial);
+    if (binMatch) return binMatch;
+  }
+
+  // 3. Exact normalized common name (or alias inside slash/comma/parenthetical)
+  if (comAliases.length > 0) {
+    for (const alias of comAliases) {
+      const exactCom = speciesList.find((s) => {
+        const sAliases = s.common_name
+          .split(/[/,;]+|\(([^)]+)\)/)
+          .map((x) => normalizeSpeciesText(x || ''))
+          .filter(Boolean);
+        return sAliases.includes(alias);
+      });
+      if (exactCom) return exactCom;
+    }
+  }
+
+  // 4. Whole-word boundary containment on common name (>= 4 chars) to avoid false matches like "ash" -> "ashoka"
+  if (comAliases.length > 0) {
     const partialCom = speciesList.find((s) => {
-      const target = s.common_name.trim().toLowerCase();
-      return target.length >= 3 && (com.includes(target) || target.includes(com));
+      const target = normalizeSpeciesText(s.common_name);
+      if (target.length < 4) return false;
+      const escapedTarget = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const targetRx = new RegExp(`\\b${escapedTarget}\\b`, 'i');
+      return comAliases.some((alias) => {
+        if (targetRx.test(alias)) return true;
+        if (alias.length < 4) return false;
+        const escapedAlias = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return new RegExp(`\\b${escapedAlias}\\b`, 'i').test(target);
+      });
     });
     if (partialCom) return partialCom;
   }
+
   return null;
 }
+
+const CUSTOM_SPECIES_VALUE = '__custom__';
 
 function getScoreBadgeColor(score: number | null): string {
   if (score === null) return '#64748B';
   return HEALTH_RUBRIC.find((r) => r.score === Math.round(score))?.color || '#14532D';
 }
 
-const BMSIT_CENTER: [number, number] = [13.1337434, 77.5681741];
-
-function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const R = 6371000;
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLng = toRad(lng2 - lng1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
+// Used ONLY as the initial visual viewport center for the campus map when no GPS fix exists yet.
+// Never saved as a tree's coordinates or substituted when GPS detection fails.
+const BMSIT_VIEWPORT_CENTER: [number, number] = [13.1337434, 77.5681741];
 
 function featureCentroid(feature: any): [number, number] | null {
   const geom = feature?.geometry;
@@ -153,11 +217,21 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
   const [nextCode, setNextCode] = useState('BMS-0001');
   const [physicalTagNo, setPhysicalTagNo] = useState('');
   const [speciesSearch, setSpeciesSearch] = useState('');
-  const [speciesId, setSpeciesId] = useState<number>(speciesList[0]?.id || 1);
+  const [speciesId, setSpeciesId] = useState<string>('');
+  const [customSpeciesCommon, setCustomSpeciesCommon] = useState<string>('');
+  const [customSpeciesScientific, setCustomSpeciesScientific] = useState<string>('');
   const [zoneId, setZoneId] = useState<string>('');
-  const [latitude, setLatitude] = useState<number>(initialCoords?.lat ?? BMSIT_CENTER[0]);
-  const [longitude, setLongitude] = useState<number>(initialCoords?.lng ?? BMSIT_CENTER[1]);
+  const [latitude, setLatitude] = useState<number | null>(initialCoords ? Number(initialCoords.lat.toFixed(7)) : null);
+  const [longitude, setLongitude] = useState<number | null>(initialCoords ? Number(initialCoords.lng.toFixed(7)) : null);
   const [gpsAccuracy, setGpsAccuracy] = useState<string>('');
+  const [locationAddress, setLocationAddress] = useState<string>('');
+  const [gpsSource, setGpsSource] = useState<'gps' | 'map' | 'manual' | null>(initialCoords ? 'map' : null);
+  const [gpsLoading, setGpsLoading] = useState<boolean>(false);
+  const [gpsError, setGpsError] = useState<GpsErrorInfo | null>(null);
+  const [poorAccuracyReading, setPoorAccuracyReading] = useState<GpsReading | null>(null);
+  const [geocoding, setGeocoding] = useState<boolean>(false);
+  const [geocodeNotice, setGeocodeNotice] = useState<string | null>(null);
+  const geocodeAbortRef = useRef<AbortController | null>(null);
   const [girthCm, setGirthCm] = useState<string>('');
   const [heightM, setHeightM] = useState<string>('');
   const [canopyM, setCanopyM] = useState<string>('');
@@ -198,7 +272,6 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
   const [insideCampus, setInsideCampus] = useState<boolean>(true);
   const [nearbyDuplicates, setNearbyDuplicates] = useState<{ tree_code: string; distance_m: number }[]>([]);
   const [gpsStatus, setGpsStatus] = useState<string | null>(null);
-  const [outOfCampusGps, setOutOfCampusGps] = useState<{ lat: number; lng: number; acc: number } | null>(null);
   const [landmarks, setLandmarks] = useState<{ name: string; lat: number; lng: number }[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -211,11 +284,14 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
   useEffect(() => {
     return () => {
       photosRef.current.forEach((p) => URL.revokeObjectURL(p.previewUrl));
+      geocodeAbortRef.current?.abort();
     };
   }, []);
 
+  const usingCustomSpecies = speciesId === CUSTOM_SPECIES_VALUE;
+
   const selectedSpecies = useMemo(
-    () => speciesList.find((s) => s.id === Number(speciesId)) || null,
+    () => (speciesId && speciesId !== CUSTOM_SPECIES_VALUE ? speciesList.find((s) => s.id === Number(speciesId)) || null : null),
     [speciesList, speciesId]
   );
 
@@ -247,7 +323,13 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
 
   // Validate coordinates against campus boundary & 1m duplicate check
   useEffect(() => {
-    if (!isOnline) return;
+    if (!isOnline || latitude === null || longitude === null) {
+      if (latitude === null || longitude === null) {
+        setInsideCampus(true);
+        setNearbyDuplicates([]);
+      }
+      return;
+    }
     const timer = setTimeout(() => {
       apiFetch<{
         insideCampus: boolean;
@@ -269,11 +351,18 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
     return () => clearTimeout(timer);
   }, [latitude, longitude, isOnline, zoneId]);
 
-  // Sync initialCoords when user picks a tree location from the main map
+  // Sync initialCoords when user explicitly picks a tree location from the main map
   useEffect(() => {
     if (initialCoords) {
-      setLatitude(Number(initialCoords.lat.toFixed(7)));
-      setLongitude(Number(initialCoords.lng.toFixed(7)));
+      const lat = Number(initialCoords.lat.toFixed(7));
+      const lng = Number(initialCoords.lng.toFixed(7));
+      setLatitude(lat);
+      setLongitude(lng);
+      setGpsSource('map');
+      setGpsError(null);
+      setPoorAccuracyReading(null);
+      setGpsStatus('Location selected directly on campus map.');
+      void triggerReverseGeocode(lat, lng);
     }
   }, [initialCoords]);
 
@@ -281,7 +370,7 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
   useEffect(() => {
     if (!isOnline) return;
     let active = true;
-    fetch('/api/geojson/buildings')
+    fetch(resolveApiUrl('/api/geojson/buildings'))
       .then((r) => r.json())
       .then((buildingsGeo) => {
         if (!active || !buildingsGeo?.features) return;
@@ -310,9 +399,11 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
     if (entryMode !== 'manual' || !miniMapEl.current || miniMapRef.current) return;
 
     const campusMaxBounds = L.latLngBounds([13.128, 77.561], [13.140, 77.575]);
+    const initialCenter: [number, number] =
+      latitude !== null && longitude !== null ? [latitude, longitude] : BMSIT_VIEWPORT_CENTER;
     const map = L.map(miniMapEl.current, {
-      center: [latitude, longitude],
-      zoom: 18,
+      center: initialCenter,
+      zoom: latitude !== null && longitude !== null ? 18 : 17,
       minZoom: 15,
       maxZoom: 20,
       maxBounds: campusMaxBounds,
@@ -337,9 +428,9 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
     miniSatRef.current = sat;
 
     Promise.all([
-      fetch('/api/geojson/boundary').then((r) => r.json()),
-      fetch('/api/geojson/roads').then((r) => r.json()),
-      fetch('/api/geojson/buildings').then((r) => r.json()),
+      fetch(resolveApiUrl('/api/geojson/boundary')).then((r) => r.json()),
+      fetch(resolveApiUrl('/api/geojson/roads')).then((r) => r.json()),
+      fetch(resolveApiUrl('/api/geojson/buildings')).then((r) => r.json()),
     ])
       .then(([boundaryGeo, roadsGeo, buildingsGeo]) => {
         if (!miniMapRef.current) return;
@@ -397,30 +488,53 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
       }
     }
 
-    const pinIcon = L.divIcon({
-      className: 'custom-tree-pin',
-      html: `<div style="width:22px;height:22px;border-radius:9999px;background:#14532D;border:3px solid #ffffff;box-shadow:0 2px 8px rgba(0,0,0,0.45);"></div>`,
-      iconSize: [22, 22],
-      iconAnchor: [11, 11],
-    });
+    const createPinMarker = (lat: number, lng: number) => {
+      const pinIcon = L.divIcon({
+        className: 'custom-tree-pin',
+        html: `<div style="width:22px;height:22px;border-radius:9999px;background:#14532D;border:3px solid #ffffff;box-shadow:0 2px 8px rgba(0,0,0,0.45);"></div>`,
+        iconSize: [22, 22],
+        iconAnchor: [11, 11],
+      });
+      const marker = L.marker([lat, lng], { draggable: true, icon: pinIcon }).addTo(map);
+      marker.on('dragend', () => {
+        const pos = marker.getLatLng();
+        const nextLat = Number(pos.lat.toFixed(7));
+        const nextLng = Number(pos.lng.toFixed(7));
+        setLatitude(nextLat);
+        setLongitude(nextLng);
+        setGpsAccuracy('');
+        setGpsSource('map');
+        setGpsError(null);
+        setPoorAccuracyReading(null);
+        setGpsStatus('Location adjusted manually on campus map.');
+        void triggerReverseGeocode(nextLat, nextLng);
+      });
+      return marker;
+    };
 
-    const marker = L.marker([latitude, longitude], { draggable: true, icon: pinIcon }).addTo(map);
-    marker.on('dragend', () => {
-      const pos = marker.getLatLng();
-      setLatitude(Number(pos.lat.toFixed(7)));
-      setLongitude(Number(pos.lng.toFixed(7)));
-      setOutOfCampusGps(null);
-    });
+    if (latitude !== null && longitude !== null) {
+      pinMarkerRef.current = createPinMarker(latitude, longitude);
+    }
 
     map.on('click', (e: L.LeafletMouseEvent) => {
-      marker.setLatLng(e.latlng);
-      setLatitude(Number(e.latlng.lat.toFixed(7)));
-      setLongitude(Number(e.latlng.lng.toFixed(7)));
-      setOutOfCampusGps(null);
+      const nextLat = Number(e.latlng.lat.toFixed(7));
+      const nextLng = Number(e.latlng.lng.toFixed(7));
+      if (pinMarkerRef.current) {
+        pinMarkerRef.current.setLatLng(e.latlng);
+      } else {
+        pinMarkerRef.current = createPinMarker(nextLat, nextLng);
+      }
+      setLatitude(nextLat);
+      setLongitude(nextLng);
+      setGpsAccuracy('');
+      setGpsSource('map');
+      setGpsError(null);
+      setPoorAccuracyReading(null);
+      setGpsStatus('Location pinned manually on campus map.');
+      void triggerReverseGeocode(nextLat, nextLng);
     });
 
     miniMapRef.current = map;
-    pinMarkerRef.current = marker;
 
     const ro = new ResizeObserver(() => {
       map.invalidateSize();
@@ -458,44 +572,111 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
   }, [miniBaseLayer]);
 
   useEffect(() => {
-    if (pinMarkerRef.current && miniMapRef.current) {
-      pinMarkerRef.current.setLatLng([latitude, longitude]);
-      miniMapRef.current.panTo([latitude, longitude]);
-    }
-  }, [latitude, longitude]);
-
-  function handleUseMyLocation() {
-    if (!navigator.geolocation) {
-      setGpsStatus('Browser geolocation is unavailable on this device.');
+    const map = miniMapRef.current;
+    if (!map) return;
+    if (latitude === null || longitude === null) {
+      if (pinMarkerRef.current) {
+        map.removeLayer(pinMarkerRef.current);
+        pinMarkerRef.current = null;
+      }
       return;
     }
-    setGpsStatus('Acquiring GPS fix...');
-    setOutOfCampusGps(null);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const lat = Number(pos.coords.latitude.toFixed(7));
-        const lng = Number(pos.coords.longitude.toFixed(7));
-        const acc = Number(pos.coords.accuracy.toFixed(1));
-        const distFromCampus = haversineMeters(lat, lng, BMSIT_CENTER[0], BMSIT_CENTER[1]);
+    if (pinMarkerRef.current) {
+      pinMarkerRef.current.setLatLng([latitude, longitude]);
+    } else {
+      const pinIcon = L.divIcon({
+        className: 'custom-tree-pin',
+        html: `<div style="width:22px;height:22px;border-radius:9999px;background:#14532D;border:3px solid #ffffff;box-shadow:0 2px 8px rgba(0,0,0,0.45);"></div>`,
+        iconSize: [22, 22],
+        iconAnchor: [11, 11],
+      });
+      const marker = L.marker([latitude, longitude], { draggable: true, icon: pinIcon }).addTo(map);
+      marker.on('dragend', () => {
+        const pos = marker.getLatLng();
+        const nextLat = Number(pos.lat.toFixed(7));
+        const nextLng = Number(pos.lng.toFixed(7));
+        setLatitude(nextLat);
+        setLongitude(nextLng);
+        setGpsAccuracy('');
+        setGpsSource('map');
+        setGpsError(null);
+        setPoorAccuracyReading(null);
+        setGpsStatus('Location adjusted manually on campus map.');
+        void triggerReverseGeocode(nextLat, nextLng);
+      });
+      pinMarkerRef.current = marker;
+    }
+    map.panTo([latitude, longitude]);
+  }, [latitude, longitude]);
 
-        if (distFromCampus > 1500) {
-          setOutOfCampusGps({ lat, lng, acc });
-          setGpsStatus(
-            `Device location (${lat.toFixed(5)}, ${lng.toFixed(5)}) is ${(distFromCampus / 1000).toFixed(1)} km away from BMSIT campus. Select a landmark or tap the campus map below to place the tree pin accurately.`
-          );
-          return;
-        }
+  async function triggerReverseGeocode(lat: number, lng: number) {
+    geocodeAbortRef.current?.abort();
+    if (!navigator.onLine) {
+      setGeocodeNotice('Offline: readable address lookup unavailable. Original GPS coordinates are kept.');
+      return;
+    }
+    const controller = new AbortController();
+    geocodeAbortRef.current = controller;
+    setGeocoding(true);
+    setGeocodeNotice(null);
+    const result = await reverseGeocodeLocation(lat, lng, controller.signal);
+    if (controller.signal.aborted) return;
+    setGeocoding(false);
+    if (result.address) {
+      setLocationAddress(result.address);
+      setGeocodeNotice(null);
+    } else if (result.unavailableReason) {
+      setGeocodeNotice(result.unavailableReason);
+    }
+  }
 
-        setLatitude(lat);
-        setLongitude(lng);
-        setGpsAccuracy(String(acc));
-        setGpsStatus(`GPS locked on campus (±${acc} m accuracy).`);
-      },
-      (err) => {
-        setGpsStatus(`GPS error: ${err.message}. Tap or drag the pin directly on the BMSIT campus map.`);
-      },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
-    );
+  function applyGpsReading(reading: GpsReading, forced = false) {
+    setLatitude(reading.latitude);
+    setLongitude(reading.longitude);
+    setGpsAccuracy(String(reading.accuracy));
+    setGpsSource('gps');
+    setGpsError(null);
+    setPoorAccuracyReading(null);
+    if (reading.level === 'high') {
+      setGpsStatus(`High-accuracy GPS locked (±${reading.accuracy} m).`);
+    } else if (reading.level === 'moderate') {
+      setGpsStatus(`GPS locked with moderate accuracy (±${reading.accuracy} m). You may retry in open sky for a tighter fix.`);
+    } else {
+      setGpsStatus(
+        forced
+          ? `Using low-accuracy GPS reading (±${reading.accuracy} m) as requested. Consider retrying outdoors for better precision.`
+          : `GPS accuracy is poor (±${reading.accuracy} m).`
+      );
+    }
+    void triggerReverseGeocode(reading.latitude, reading.longitude);
+  }
+
+  async function handleUseMyLocation() {
+    setGpsLoading(true);
+    setGpsError(null);
+    setPoorAccuracyReading(null);
+    setGpsStatus('Requesting high-accuracy GPS fix from your device...');
+
+    try {
+      const reading = await requestHighAccuracyLocation(15000);
+      if (reading.level === 'poor') {
+        setPoorAccuracyReading(reading);
+        setGpsStatus(
+          `GPS accuracy is too poor (±${reading.accuracy} m > ${POOR_GPS_ACCURACY_M} m) to accept automatically. Move to an open sky area and retry, or accept explicitly below.`
+        );
+        return;
+      }
+      applyGpsReading(reading, false);
+    } catch (err: any) {
+      const info: GpsErrorInfo =
+        err && typeof err.message === 'string' && err.code
+          ? err
+          : { code: 'unknown', message: 'Unable to detect device GPS location. Please try again.' };
+      setGpsError(info);
+      setGpsStatus(null);
+    } finally {
+      setGpsLoading(false);
+    }
   }
 
   async function handleAddPhotos(fileList: FileList | File[] | null) {
@@ -620,16 +801,31 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
       const nextFilled = { girth: false, height: false, canopy: false, species: false };
 
       if (report.plantIdentification) {
-        const matched = findMatchingSpecies(
-          speciesList,
-          report.plantIdentification.detectedCommonName,
-          report.plantIdentification.detectedScientificName
-        );
-        if (matched) {
-          setSpeciesId(matched.id);
-          setAiAppliedSpecies(true);
-          nextFilled.species = true;
-          filledNames.push(`species (${matched.common_name})`);
+        const rawCommon = (report.plantIdentification.detectedCommonName || '').trim();
+        const rawSci = (report.plantIdentification.detectedScientificName || '').trim();
+        const hasValidId = isValidIdentifiedName(rawCommon) || isValidIdentifiedName(rawSci);
+
+        if (hasValidId) {
+          const matched = findMatchingSpecies(speciesList, rawCommon, rawSci);
+          if (matched) {
+            setSpeciesId(String(matched.id));
+            setCustomSpeciesCommon('');
+            setCustomSpeciesScientific('');
+            setSpeciesManuallySelected(false);
+            setAiAppliedSpecies(true);
+            nextFilled.species = true;
+            filledNames.push(`species (${matched.common_name})`);
+          } else {
+            const displayCommon = isValidIdentifiedName(rawCommon) ? rawCommon : rawSci;
+            const displaySci = isValidIdentifiedName(rawSci) ? rawSci : '';
+            setSpeciesId(CUSTOM_SPECIES_VALUE);
+            setCustomSpeciesCommon(displayCommon);
+            setCustomSpeciesScientific(displaySci);
+            setSpeciesManuallySelected(false);
+            setAiAppliedSpecies(true);
+            nextFilled.species = true;
+            filledNames.push(`species (${displayCommon} — new catalog entry)`);
+          }
         }
       }
 
@@ -788,6 +984,22 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
     e.preventDefault();
     setError(null);
     setSuccessMsg(null);
+
+    if (latitude === null || longitude === null || !Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      setError('A valid GPS location is required before submitting. Click Detect / Retry Location or explicitly pin the tree on the campus map.');
+      return;
+    }
+
+    if (usingCustomSpecies) {
+      if (!customSpeciesCommon.trim()) {
+        setError('Please enter the tree species common name (or select a species from the list).');
+        return;
+      }
+    } else if (!speciesId || !Number.isFinite(Number(speciesId))) {
+      setError('Please select a tree species or run AI photo analysis to auto-identify the species before submitting.');
+      return;
+    }
+
     setSubmitting(true);
 
     const photoFilesToSubmit = photos.slice(0, 3).map((p) => p.file);
@@ -824,11 +1036,14 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
     const offlineClientId = `tree_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
     const payloadObj: Record<string, string | number> = {
       physical_tag_no: physicalTagNo,
-      species_id: speciesId,
+      species_id: usingCustomSpecies ? '' : speciesId,
+      custom_common_name: usingCustomSpecies ? customSpeciesCommon.trim() : '',
+      custom_scientific_name: usingCustomSpecies ? customSpeciesScientific.trim() : '',
       zone_id: zoneId || '',
       latitude,
       longitude,
       gps_accuracy_m: gpsAccuracy || '',
+      location_address: locationAddress.trim(),
       girth_cm: girthCm.trim(),
       height_m: heightM.trim(),
       canopy_spread_m: canopyM.trim(),
@@ -880,8 +1095,22 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
       setHeightM('');
       setCanopyM('');
       setConditionNotes('');
+      setLatitude(null);
+      setLongitude(null);
+      setGpsAccuracy('');
+      setLocationAddress('');
+      setGpsSource(null);
+      setGpsStatus(null);
+      setGpsError(null);
+      setPoorAccuracyReading(null);
+      setGeocodeNotice(null);
+      setZoneId('');
+      setSpeciesId('');
+      setCustomSpeciesCommon('');
+      setCustomSpeciesScientific('');
       setAiFilledFields({ girth: false, height: false, canopy: false, species: false });
       setSpeciesManuallySelected(false);
+      setAiAppliedSpecies(false);
       setAutoFillNotice(null);
       clearAllPhotos();
       const now = new Date();
@@ -903,7 +1132,10 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
   }
 
   const accuracyNum = parseFloat(gpsAccuracy);
-  const poorAccuracy = Number.isFinite(accuracyNum) && accuracyNum > 15;
+  const accuracyLevel = Number.isFinite(accuracyNum) ? classifyGpsAccuracy(accuracyNum) : null;
+  const moderateAccuracy = accuracyLevel === 'moderate';
+  const lowAccuracy = accuracyLevel === 'poor';
+  const hasCoords = latitude !== null && longitude !== null;
   const selectedZoneObj = zones.find((z) => String(z.id) === zoneId) || null;
   const selectedHealthMeta = HEALTH_RUBRIC.find((h) => h.score === healthScore) || HEALTH_RUBRIC[5];
 
@@ -1153,18 +1385,35 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
                   {aiResult.report.plantIdentification.notes ? ` · ${aiResult.report.plantIdentification.notes}` : ''}
                 </div>
               </div>
-              {matchedAISpecies && (
+              {(matchedAISpecies ||
+                isValidIdentifiedName(aiResult.report.plantIdentification.detectedCommonName) ||
+                isValidIdentifiedName(aiResult.report.plantIdentification.detectedScientificName)) && (
                 <button
                   type="button"
                   onClick={() => {
-                    setSpeciesId(matchedAISpecies.id);
+                    const rawCommon = (aiResult.report.plantIdentification?.detectedCommonName || '').trim();
+                    const rawSci = (aiResult.report.plantIdentification?.detectedScientificName || '').trim();
+                    if (matchedAISpecies) {
+                      setSpeciesId(String(matchedAISpecies.id));
+                      setCustomSpeciesCommon('');
+                      setCustomSpeciesScientific('');
+                    } else {
+                      setSpeciesId(CUSTOM_SPECIES_VALUE);
+                      setCustomSpeciesCommon(isValidIdentifiedName(rawCommon) ? rawCommon : rawSci);
+                      setCustomSpeciesScientific(isValidIdentifiedName(rawSci) ? rawSci : '');
+                    }
+                    setSpeciesManuallySelected(false);
                     setAiAppliedSpecies(true);
                     setAiFilledFields((prev) => ({ ...prev, species: true }));
                   }}
                   className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#14532D] hover:bg-emerald-100"
                 >
                   {aiAppliedSpecies ? <Check className="h-3 w-3" /> : <Leaf className="h-3 w-3" />}
-                  {aiAppliedSpecies ? `Selected: ${matchedAISpecies.common_name}` : 'Use Detected Species'}
+                  {aiAppliedSpecies
+                    ? matchedAISpecies
+                      ? `Selected: ${matchedAISpecies.common_name}`
+                      : `Applied: ${customSpeciesCommon || aiResult.report.plantIdentification.detectedCommonName}`
+                    : 'Use Detected Species'}
                 </button>
               )}
             </div>
@@ -1449,16 +1698,23 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-[#14532D]" />
-                <h3 className="text-sm font-semibold text-slate-900">1. Auto-Detected Location</h3>
+                <h3 className="text-sm font-semibold text-slate-900">1. Auto-Detected GPS Location</h3>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
+                  disabled={gpsLoading}
                   onClick={handleUseMyLocation}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#166534]"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#166534] disabled:opacity-60"
                 >
-                  <Compass className="h-3.5 w-3.5" />
-                  Auto-Detect Location
+                  {gpsLoading ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : hasCoords || gpsError || poorAccuracyReading ? (
+                    <RotateCcw className="h-3.5 w-3.5" />
+                  ) : (
+                    <Compass className="h-3.5 w-3.5" />
+                  )}
+                  {gpsLoading ? 'Detecting GPS...' : hasCoords || gpsError || poorAccuracyReading ? 'Retry Location' : 'Detect My Location'}
                 </button>
                 <button
                   type="button"
@@ -1473,43 +1729,152 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
               <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
                 <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500">Latitude</div>
-                <div className="font-mono text-xs font-semibold text-slate-900 tabular-nums">{latitude.toFixed(6)}</div>
+                <div className="font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                  {latitude !== null ? latitude.toFixed(6) : 'Not detected'}
+                </div>
               </div>
               <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
                 <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500">Longitude</div>
-                <div className="font-mono text-xs font-semibold text-slate-900 tabular-nums">{longitude.toFixed(6)}</div>
+                <div className="font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                  {longitude !== null ? longitude.toFixed(6) : 'Not detected'}
+                </div>
               </div>
               <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
                 <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500">GPS Accuracy</div>
-                <div className="font-mono text-xs font-semibold text-slate-900 tabular-nums">
-                  {gpsAccuracy ? `±${gpsAccuracy} m` : 'Pending / Default'}
+                <div className="flex items-center gap-1.5 font-mono text-xs font-semibold tabular-nums">
+                  {gpsAccuracy ? (
+                    <>
+                      <span
+                        className={
+                          accuracyLevel === 'high'
+                            ? 'text-emerald-700'
+                            : accuracyLevel === 'moderate'
+                              ? 'text-amber-700'
+                              : 'text-red-700'
+                        }
+                      >
+                        ±{gpsAccuracy} m
+                      </span>
+                      <span className="font-sans text-[10px] font-medium text-slate-500">
+                        ({accuracyLevel === 'high' ? 'High' : accuracyLevel === 'moderate' ? 'Moderate' : 'Low'})
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-slate-500">{gpsSource === 'map' ? 'Map pin' : 'Pending GPS'}</span>
+                  )}
                 </div>
               </div>
               <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
                 <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500">Campus Zone</div>
                 <div className="truncate text-xs font-semibold text-slate-900">
-                  {selectedZoneObj ? `${selectedZoneObj.code} · ${selectedZoneObj.name}` : 'Auto-detect from GPS'}
+                  {selectedZoneObj ? `${selectedZoneObj.code} · ${selectedZoneObj.name}` : hasCoords ? 'Auto-detected' : 'Awaiting location'}
                 </div>
               </div>
             </div>
 
-            {gpsStatus && <p className="text-xs text-slate-600">{gpsStatus}</p>}
+            {/* Readable Location / Address (reverse-geocoded, manually editable without changing GPS coords) */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-[11px] font-medium text-slate-600">
+                  Readable Location / Address{' '}
+                  <span className="font-normal text-slate-400">(editable — does not alter GPS coordinates)</span>
+                </label>
+                {geocoding && (
+                  <span className="inline-flex items-center gap-1 text-[10px] text-[#14532D]">
+                    <Loader2 className="h-3 w-3 animate-spin" /> Looking up address...
+                  </span>
+                )}
+              </div>
+              <input
+                type="text"
+                value={locationAddress}
+                onChange={(e) => setLocationAddress(e.target.value)}
+                placeholder={
+                  geocoding
+                    ? 'Converting GPS coordinates to address...'
+                    : hasCoords
+                      ? 'Enter or refine readable location description...'
+                      : 'Will auto-fill once GPS location is detected'
+                }
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400"
+              />
+              {geocodeNotice && <p className="text-[11px] text-amber-800">{geocodeNotice}</p>}
+            </div>
 
-            {outOfCampusGps && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
-                <span>Pin kept on BMSIT campus. Select a landmark or switch to Manual Entry to place precisely.</span>
+            {gpsLoading && (
+              <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/50 px-3 py-2 text-xs text-[#14532D]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>Requesting high-accuracy GPS location from your device...</span>
+              </div>
+            )}
+
+            {!gpsLoading && gpsStatus && !gpsError && !poorAccuracyReading && (
+              <p className="text-xs text-slate-600">{gpsStatus}</p>
+            )}
+
+            {gpsError && (
+              <div className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-900">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+                  <span>{gpsError.message}</span>
+                </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setLatitude(outOfCampusGps.lat);
-                    setLongitude(outOfCampusGps.lng);
-                    setGpsAccuracy(String(outOfCampusGps.acc));
-                    setOutOfCampusGps(null);
-                  }}
-                  className="rounded border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-100"
+                  onClick={handleUseMyLocation}
+                  className="shrink-0 rounded-md border border-red-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-800 hover:bg-red-100"
                 >
-                  Use Raw GPS Anyway
+                  Retry Location
                 </button>
+              </div>
+            )}
+
+            {poorAccuracyReading && (
+              <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                  <div>
+                    <div className="font-semibold">
+                      Poor GPS Accuracy (±{poorAccuracyReading.accuracy} m)
+                    </div>
+                    <p className="mt-0.5">
+                      Detected <span className="font-mono">{poorAccuracyReading.latitude.toFixed(6)}, {poorAccuracyReading.longitude.toFixed(6)}</span>, which exceeds the {POOR_GPS_ACCURACY_M} m high-accuracy threshold. This reading was <strong>not</strong> accepted automatically. Move into open sky and retry, or accept it explicitly if necessary.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2 pl-6">
+                  <button
+                    type="button"
+                    onClick={handleUseMyLocation}
+                    className="rounded-md bg-[#14532D] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#166534]"
+                  >
+                    Retry Location
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyGpsReading(poorAccuracyReading, true)}
+                    className="rounded-md border border-amber-400 bg-white px-3 py-1.5 text-[11px] font-medium text-amber-900 hover:bg-amber-100"
+                  >
+                    Use This Reading Anyway
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {hasCoords && moderateAccuracy && !poorAccuracyReading && (
+              <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                <span>
+                  GPS accuracy is ±{accuracyNum} m (moderate, above {GOOD_GPS_ACCURACY_M} m). Consider retrying outdoors or fine-tuning the pin on the satellite map.
+                </span>
+              </div>
+            )}
+
+            {hasCoords && lowAccuracy && !poorAccuracyReading && (
+              <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-900">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+                <span>
+                  Saved coordinates have low GPS accuracy (±{accuracyNum} m). Click Retry Location or adjust on the map before submitting.
+                </span>
               </div>
             )}
 
@@ -1521,12 +1886,17 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
                   if (found) {
                     setLatitude(found.lat);
                     setLongitude(found.lng);
-                    setGpsStatus(`Location set to campus landmark: ${found.name}.`);
+                    setGpsAccuracy('');
+                    setGpsSource('map');
+                    setGpsError(null);
+                    setPoorAccuracyReading(null);
+                    setGpsStatus(`Location manually set near campus landmark: ${found.name}.`);
+                    void triggerReverseGeocode(found.lat, found.lng);
                   }
                 }}
                 className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 sm:max-w-sm"
               >
-                <option value="">Or jump to a campus block / landmark...</option>
+                <option value="">Optional: jump to a campus block / landmark manually...</option>
                 {landmarks.map((l) => (
                   <option key={l.name} value={l.name}>
                     {l.name}
@@ -1535,13 +1905,13 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
               </select>
             )}
 
-            {!insideCampus && (
+            {hasCoords && !insideCampus && (
               <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-900">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
-                <span>Coordinates fall outside the verified BMSIT campus boundary polygon.</span>
+                <span>Your detected coordinates fall outside the verified BMSIT campus boundary polygon. Your real GPS reading has been preserved — retry when on campus or verify the location.</span>
               </div>
             )}
-            {nearbyDuplicates.length > 0 && (
+            {hasCoords && nearbyDuplicates.length > 0 && (
               <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
                 <span>
@@ -1575,14 +1945,14 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
             )}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="sm:col-span-2">
+              <div className="sm:col-span-2 space-y-1.5">
                 <label className="mb-1 block text-[11px] font-medium text-slate-600">
                   Species{' '}
                   {aiFilledFields.species ? (
                     <span className="ml-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-[#14532D]">
-                      AI matched
+                      {usingCustomSpecies ? 'AI identified (new)' : 'AI matched'}
                     </span>
-                  ) : !speciesManuallySelected ? (
+                  ) : !speciesManuallySelected && !speciesId ? (
                     <span className="ml-1 text-[10px] font-normal text-slate-400">
                       (will auto-detect from photos)
                     </span>
@@ -1592,18 +1962,63 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
                   required
                   value={speciesId}
                   onChange={(e) => {
-                    setSpeciesId(Number(e.target.value));
-                    setSpeciesManuallySelected(true);
+                    const nextVal = e.target.value;
+                    setSpeciesId(nextVal);
+                    setSpeciesManuallySelected(nextVal !== '' && nextVal !== CUSTOM_SPECIES_VALUE);
                     setAiFilledFields((prev) => ({ ...prev, species: false }));
+                    if (nextVal !== CUSTOM_SPECIES_VALUE) {
+                      setCustomSpeciesCommon('');
+                      setCustomSpeciesScientific('');
+                    }
                   }}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                  className={`w-full rounded-lg border px-3 py-2 text-xs ${
+                    aiFilledFields.species ? 'border-emerald-400 bg-emerald-50/40' : 'border-slate-300 bg-white'
+                  }`}
                 >
+                  <option value="">-- Auto-detect from photo or select species --</option>
+                  <option value={CUSTOM_SPECIES_VALUE}>
+                    {customSpeciesCommon
+                      ? `AI Detected (New): ${customSpeciesCommon}${customSpeciesScientific ? ` (${customSpeciesScientific})` : ''}`
+                      : '+ Other / newly identified species'}
+                  </option>
                   {speciesList.map((sp) => (
-                    <option key={sp.id} value={sp.id}>
+                    <option key={sp.id} value={String(sp.id)}>
                       {sp.common_name} — {sp.scientific_name}
                     </option>
                   ))}
                 </select>
+                {usingCustomSpecies && (
+                  <div className="grid grid-cols-1 gap-2 rounded-lg border border-emerald-200 bg-emerald-50/40 p-2.5 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-0.5 block text-[10px] font-medium text-slate-600">
+                        Identified Common Name *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={customSpeciesCommon}
+                        onChange={(e) => setCustomSpeciesCommon(e.target.value)}
+                        placeholder="e.g. Mango, Gulmohar, Neem"
+                        className="w-full rounded border border-emerald-300 bg-white px-2 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-0.5 block text-[10px] font-medium text-slate-600">
+                        Scientific Name (optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={customSpeciesScientific}
+                        onChange={(e) => setCustomSpeciesScientific(e.target.value)}
+                        placeholder="e.g. Mangifera indica"
+                        className="w-full rounded border border-emerald-300 bg-white px-2 py-1.5 text-xs italic"
+                      />
+                    </div>
+                    <p className="text-[10px] text-slate-500 sm:col-span-2">
+                      Not in preset list yet — submitting will add this species to the campus catalog automatically.
+                    </p>
+                  </div>
+                )}
               </div>
               <div>
                 <label className="mb-1 block text-[11px] font-medium text-slate-600">
@@ -1748,53 +2163,104 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left Column: GPS & Campus Map Pin */}
         <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-slate-900">1. GPS Location &amp; Map Pin</h3>
             <button
               type="button"
+              disabled={gpsLoading}
               onClick={handleUseMyLocation}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#14532D] px-3 py-2 text-xs font-medium text-white hover:bg-[#166534]"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#14532D] px-3 py-2 text-xs font-medium text-white hover:bg-[#166534] disabled:opacity-60"
             >
-              <Compass className="h-3.5 w-3.5" />
-              Use My Location
+              {gpsLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : hasCoords || gpsError || poorAccuracyReading ? (
+                <RotateCcw className="h-3.5 w-3.5" />
+              ) : (
+                <Compass className="h-3.5 w-3.5" />
+              )}
+              {gpsLoading ? 'Detecting...' : hasCoords || gpsError || poorAccuracyReading ? 'Retry Location' : 'Use My Location'}
             </button>
           </div>
 
-          {gpsStatus && <p className="text-xs text-slate-600">{gpsStatus}</p>}
+          {gpsLoading && (
+            <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/50 px-3 py-2 text-xs text-[#14532D]">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <span>Requesting high-accuracy GPS location...</span>
+            </div>
+          )}
 
-          {outOfCampusGps && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
-              <span>Pin kept on BMSIT campus.</span>
+          {!gpsLoading && gpsStatus && !gpsError && !poorAccuracyReading && (
+            <p className="text-xs text-slate-600">{gpsStatus}</p>
+          )}
+
+          {gpsError && (
+            <div className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-900">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+                <span>{gpsError.message}</span>
+              </div>
               <button
                 type="button"
-                onClick={() => {
-                  setLatitude(outOfCampusGps.lat);
-                  setLongitude(outOfCampusGps.lng);
-                  setGpsAccuracy(String(outOfCampusGps.acc));
-                  setOutOfCampusGps(null);
-                }}
-                className="rounded border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-100"
+                onClick={handleUseMyLocation}
+                className="rounded border border-red-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-800 hover:bg-red-100"
               >
-                Use Raw GPS Anyway
+                Retry Location
               </button>
             </div>
           )}
 
-          {poorAccuracy && (
+          {poorAccuracyReading && (
+            <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                <div>
+                  <div className="font-semibold">Poor GPS Accuracy (±{poorAccuracyReading.accuracy} m)</div>
+                  <p className="mt-0.5">
+                    Reading <span className="font-mono">{poorAccuracyReading.latitude.toFixed(6)}, {poorAccuracyReading.longitude.toFixed(6)}</span> was not accepted automatically because accuracy exceeds {POOR_GPS_ACCURACY_M} m.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleUseMyLocation}
+                  className="rounded bg-[#14532D] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#166534]"
+                >
+                  Retry Location
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyGpsReading(poorAccuracyReading, true)}
+                  className="rounded border border-amber-400 bg-white px-2.5 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-100"
+                >
+                  Use This Reading Anyway
+                </button>
+              </div>
+            </div>
+          )}
+
+          {hasCoords && moderateAccuracy && !poorAccuracyReading && (
             <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-              <span>GPS accuracy is {accuracyNum} m (&gt;15 m). Drag the pin on the map to adjust the exact tree trunk location.</span>
+              <span>GPS accuracy is ±{accuracyNum} m (&gt;{GOOD_GPS_ACCURACY_M} m). Retry outdoors or drag the pin on the map to refine the trunk location.</span>
             </div>
           )}
 
-          {!insideCampus && (
+          {hasCoords && lowAccuracy && !poorAccuracyReading && (
             <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-900">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
-              <span>Coordinates fall outside the verified BMSIT campus boundary polygon.</span>
+              <span>GPS accuracy is low (±{accuracyNum} m). Retry Location or adjust the pin precisely on the satellite view.</span>
             </div>
           )}
 
-          {nearbyDuplicates.length > 0 && (
+          {hasCoords && !insideCampus && (
+            <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-900">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+              <span>Coordinates fall outside the verified BMSIT campus boundary polygon. Your real GPS reading has been preserved.</span>
+            </div>
+          )}
+
+          {hasCoords && nearbyDuplicates.length > 0 && (
             <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
               <span>
@@ -1812,12 +2278,18 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
                   if (found) {
                     setLatitude(found.lat);
                     setLongitude(found.lng);
+                    setGpsAccuracy('');
+                    setGpsSource('map');
+                    setGpsError(null);
+                    setPoorAccuracyReading(null);
+                    setGpsStatus(`Location manually set near campus landmark: ${found.name}.`);
                     miniMapRef.current?.setView([found.lat, found.lng], 19);
+                    void triggerReverseGeocode(found.lat, found.lng);
                   }
                 }}
                 className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700"
               >
-                <option value="">Jump pin to campus block / landmark...</option>
+                <option value="">Jump map pin to campus block / landmark...</option>
                 {landmarks.map((l) => (
                   <option key={l.name} value={l.name}>
                     {l.name}
@@ -1826,23 +2298,21 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
               </select>
               <button
                 type="button"
-                onClick={() => {
-                  setLatitude(BMSIT_CENTER[0]);
-                  setLongitude(BMSIT_CENTER[1]);
-                  miniMapRef.current?.setView(BMSIT_CENTER, 17);
-                }}
-                title="Reset pin to BMSIT campus center"
+                onClick={() => miniMapRef.current?.setView(BMSIT_VIEWPORT_CENTER, 17)}
+                title="Re-center map view on BMSIT campus (does not change saved coordinates)"
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-50"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Reset
+                <MapPin className="h-3.5 w-3.5" />
+                View
               </button>
             </div>
           )}
 
           <div ref={miniMapEl} className="h-56 w-full overflow-hidden rounded-lg border border-slate-200 sm:h-64" />
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px] text-slate-500">Tap map or drag pin on satellite view to fine-tune.</p>
+            <p className="text-[11px] text-slate-500">
+              {hasCoords ? 'Tap map or drag pin on satellite view to fine-tune.' : 'Tap Use My Location or tap the exact tree spot on the map.'}
+            </p>
             <div className="flex rounded-md bg-slate-100 p-0.5 text-[11px]">
               <button
                 type="button"
@@ -1860,9 +2330,6 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
               </button>
             </div>
           </div>
-          <p className="rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
-            GPS tip: Wait for accuracy under 10 m when standing beside the trunk, and adjust the pin on the satellite view if under dense canopy.
-          </p>
 
           <div className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-3">
             <div>
@@ -1871,8 +2338,16 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
                 type="number"
                 step="0.0000001"
                 required
-                value={latitude}
-                onChange={(e) => setLatitude(Number(e.target.value))}
+                placeholder="Detect GPS"
+                value={latitude ?? ''}
+                onChange={(e) => {
+                  const parsed = parseCoordInput(e.target.value, -90, 90);
+                  setLatitude(parsed);
+                  setGpsSource('manual');
+                  if (parsed !== null && longitude !== null) {
+                    void triggerReverseGeocode(parsed, longitude);
+                  }
+                }}
                 className="w-full rounded-lg border border-slate-200 px-2.5 py-2 font-mono text-xs tabular-nums"
               />
             </div>
@@ -1882,8 +2357,16 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
                 type="number"
                 step="0.0000001"
                 required
-                value={longitude}
-                onChange={(e) => setLongitude(Number(e.target.value))}
+                placeholder="Detect GPS"
+                value={longitude ?? ''}
+                onChange={(e) => {
+                  const parsed = parseCoordInput(e.target.value, -180, 180);
+                  setLongitude(parsed);
+                  setGpsSource('manual');
+                  if (latitude !== null && parsed !== null) {
+                    void triggerReverseGeocode(latitude, parsed);
+                  }
+                }}
                 className="w-full rounded-lg border border-slate-200 px-2.5 py-2 font-mono text-xs tabular-nums"
               />
             </div>
@@ -1892,13 +2375,39 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
               <input
                 type="number"
                 step="0.1"
+                min="0"
                 value={gpsAccuracy}
                 onChange={(e) => setGpsAccuracy(e.target.value)}
-                placeholder="e.g. 4.5"
+                placeholder="Auto GPS"
                 className="w-full rounded-lg border border-slate-200 px-2.5 py-2 font-mono text-xs tabular-nums"
               />
             </div>
           </div>
+
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-[11px] font-medium text-slate-600">
+                Readable Location / Address
+              </label>
+              {geocoding && (
+                <span className="inline-flex items-center gap-1 text-[10px] text-[#14532D]">
+                  <Loader2 className="h-3 w-3 animate-spin" /> Looking up...
+                </span>
+              )}
+            </div>
+            <input
+              type="text"
+              value={locationAddress}
+              onChange={(e) => setLocationAddress(e.target.value)}
+              placeholder="Auto-filled from GPS reverse geocoding; editable without changing coordinates"
+              className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs text-slate-800 placeholder:text-slate-400"
+            />
+            {geocodeNotice && <p className="text-[11px] text-amber-800">{geocodeNotice}</p>}
+          </div>
+
+          <p className="rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+            GPS tip: Stand beside the tree trunk under open sky for accuracy under 10–15 m. Editing the readable address never alters the saved GPS coordinates.
+          </p>
         </div>
 
         {/* Right Column: Species, Dendrometry, Health & Photos */}
@@ -1918,7 +2427,7 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
           )}
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
+            <div className="space-y-1.5">
               <label className="mb-1 block text-xs font-medium text-slate-700">Filter Species</label>
               <input
                 type="text"
@@ -1931,18 +2440,59 @@ export const RegisterTreeView: React.FC<RegisterTreeViewProps> = ({
                 required
                 value={speciesId}
                 onChange={(e) => {
-                  setSpeciesId(Number(e.target.value));
-                  setSpeciesManuallySelected(true);
+                  const nextVal = e.target.value;
+                  setSpeciesId(nextVal);
+                  setSpeciesManuallySelected(nextVal !== '' && nextVal !== CUSTOM_SPECIES_VALUE);
                   setAiFilledFields((prev) => ({ ...prev, species: false }));
+                  if (nextVal !== CUSTOM_SPECIES_VALUE) {
+                    setCustomSpeciesCommon('');
+                    setCustomSpeciesScientific('');
+                  }
                 }}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={`w-full rounded-lg border px-3 py-2 text-sm ${
+                  aiFilledFields.species ? 'border-emerald-400 bg-emerald-50/40' : 'border-slate-300 bg-white'
+                }`}
               >
+                <option value="">-- Select or auto-detect species --</option>
+                <option value={CUSTOM_SPECIES_VALUE}>
+                  {customSpeciesCommon
+                    ? `AI Detected (New): ${customSpeciesCommon}${customSpeciesScientific ? ` (${customSpeciesScientific})` : ''}`
+                    : '+ Other / newly identified species'}
+                </option>
                 {filteredSpecies.map((sp) => (
-                  <option key={sp.id} value={sp.id}>
+                  <option key={sp.id} value={String(sp.id)}>
                     {sp.common_name} — {sp.scientific_name}
                   </option>
                 ))}
               </select>
+              {usingCustomSpecies && (
+                <div className="grid grid-cols-1 gap-2 rounded-lg border border-emerald-200 bg-emerald-50/40 p-2.5 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-0.5 block text-[11px] font-medium text-slate-600">Common Name *</label>
+                    <input
+                      type="text"
+                      required
+                      value={customSpeciesCommon}
+                      onChange={(e) => setCustomSpeciesCommon(e.target.value)}
+                      placeholder="e.g. Mango, Gulmohar, Neem"
+                      className="w-full rounded border border-emerald-300 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-0.5 block text-[11px] font-medium text-slate-600">Scientific Name</label>
+                    <input
+                      type="text"
+                      value={customSpeciesScientific}
+                      onChange={(e) => setCustomSpeciesScientific(e.target.value)}
+                      placeholder="e.g. Mangifera indica"
+                      className="w-full rounded border border-emerald-300 bg-white px-2.5 py-1.5 text-xs italic"
+                    />
+                  </div>
+                  <p className="text-[10px] text-slate-500 sm:col-span-2">
+                    Will be added automatically to the campus species catalog on submit.
+                  </p>
+                </div>
+              )}
               {selectedSpecies && (
                 <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
                   <span className="italic">{selectedSpecies.scientific_name}</span> · {selectedSpecies.native_status}

@@ -19,7 +19,8 @@ import {
   Search,
   SlidersHorizontal,
 } from 'lucide-react';
-import { apiFetch } from '../lib/api';
+import { apiFetch, resolveApiUrl } from '../lib/api';
+import { POOR_GPS_ACCURACY_M, requestHighAccuracyLocation } from '../lib/geolocation';
 import { getHealthMeta, HEALTH_RUBRIC, type Species, type TreeRecord, type User, type Zone } from '../types';
 
 // Verified OpenStreetMap center for BMSIT, Avalahalli, Yelahanka, Bengaluru
@@ -176,9 +177,9 @@ export const CampusMapView: React.FC<CampusMapViewProps> = ({
 
     // Load verified campus GeoJSON layers separated from app code
     Promise.all([
-      fetch('/api/geojson/boundary').then((r) => r.json()),
-      fetch('/api/geojson/buildings').then((r) => r.json()),
-      fetch('/api/geojson/roads').then((r) => r.json()),
+      fetch(resolveApiUrl('/api/geojson/boundary')).then((r) => r.json()),
+      fetch(resolveApiUrl('/api/geojson/buildings')).then((r) => r.json()),
+      fetch(resolveApiUrl('/api/geojson/roads')).then((r) => r.json()),
     ])
       .then(([boundaryGeo, buildingsGeo, roadsGeo]) => {
         if (!mapRef.current) return;
@@ -278,9 +279,9 @@ export const CampusMapView: React.FC<CampusMapViewProps> = ({
     if (!map || geojsonTick === 0) return;
 
     Promise.all([
-      fetch('/api/geojson/boundary').then((r) => r.json()),
-      fetch('/api/geojson/buildings').then((r) => r.json()),
-      fetch('/api/geojson/roads').then((r) => r.json()),
+      fetch(resolveApiUrl('/api/geojson/boundary')).then((r) => r.json()),
+      fetch(resolveApiUrl('/api/geojson/buildings')).then((r) => r.json()),
+      fetch(resolveApiUrl('/api/geojson/roads')).then((r) => r.json()),
     ])
       .then(([boundaryGeo, buildingsGeo, roadsGeo]) => {
         if (!mapRef.current) return;
@@ -561,54 +562,53 @@ export const CampusMapView: React.FC<CampusMapViewProps> = ({
     };
   }, [pickLocationMode, onQuickRegisterAt]);
 
-  function handleLocateMe() {
-    if (!navigator.geolocation) {
-      setLocationNote('Geolocation is not supported by this browser.');
-      return;
-    }
+  async function handleLocateMe() {
     setLocating(true);
     setLocationNote(null);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocating(false);
-        const { latitude, longitude, accuracy } = pos.coords;
-        const campusMaxBounds = L.latLngBounds([13.128, 77.561], [13.140, 77.575]);
-        if (!campusMaxBounds.contains([latitude, longitude])) {
-          setLocationNote(
-            `Device GPS (${latitude.toFixed(5)}, ${longitude.toFixed(5)}) is outside BMSIT campus bounds. Map remains centered on BMSIT.`
-          );
-          return;
-        }
-        const map = mapRef.current;
-        const uLayer = userLocationLayerRef.current;
-        if (map && uLayer) {
-          uLayer.clearLayers();
-          L.circle([latitude, longitude], {
-            radius: accuracy,
-            color: '#2563EB',
-            fillColor: '#3B82F6',
-            fillOpacity: 0.14,
-            weight: 1.5,
-          }).addTo(uLayer);
-          L.circleMarker([latitude, longitude], {
-            radius: 7,
-            color: '#FFFFFF',
-            fillColor: '#2563EB',
-            fillOpacity: 1,
-            weight: 2,
-          })
-            .bindTooltip(`Your GPS (±${Math.round(accuracy)} m)`)
-            .addTo(uLayer);
+    try {
+      const reading = await requestHighAccuracyLocation(15000);
+      const { latitude, longitude, accuracy } = reading;
+      const campusMaxBounds = L.latLngBounds([13.128, 77.561], [13.140, 77.575]);
+      const accuracyWarn =
+        accuracy > POOR_GPS_ACCURACY_M ? ` — poor accuracy (>${POOR_GPS_ACCURACY_M} m), move outdoors to retry` : '';
+      const map = mapRef.current;
+      const uLayer = userLocationLayerRef.current;
+      if (map && uLayer) {
+        uLayer.clearLayers();
+        L.circle([latitude, longitude], {
+          radius: accuracy,
+          color: accuracy > POOR_GPS_ACCURACY_M ? '#D97706' : '#2563EB',
+          fillColor: accuracy > POOR_GPS_ACCURACY_M ? '#F59E0B' : '#3B82F6',
+          fillOpacity: 0.14,
+          weight: 1.5,
+        }).addTo(uLayer);
+        L.circleMarker([latitude, longitude], {
+          radius: 7,
+          color: '#FFFFFF',
+          fillColor: accuracy > POOR_GPS_ACCURACY_M ? '#D97706' : '#2563EB',
+          fillOpacity: 1,
+          weight: 2,
+        })
+          .bindTooltip(`Your GPS (±${Math.round(accuracy)} m)`)
+          .addTo(uLayer);
+        if (campusMaxBounds.contains([latitude, longitude])) {
           map.setView([latitude, longitude], 18);
         }
-        setLocationNote(`GPS locked on campus: ${latitude.toFixed(6)}, ${longitude.toFixed(6)} (±${Math.round(accuracy)}m)`);
-      },
-      (err) => {
-        setLocating(false);
-        setLocationNote(`Location error: ${err.message}`);
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
+      }
+      if (!campusMaxBounds.contains([latitude, longitude])) {
+        setLocationNote(
+          `Device GPS: ${latitude.toFixed(6)}, ${longitude.toFixed(6)} (±${Math.round(accuracy)} m) — outside BMSIT campus bounds${accuracyWarn}.`
+        );
+      } else {
+        setLocationNote(
+          `GPS locked: ${latitude.toFixed(6)}, ${longitude.toFixed(6)} (±${Math.round(accuracy)} m)${accuracyWarn}.`
+        );
+      }
+    } catch (err: any) {
+      setLocationNote(err?.message || 'Unable to detect your GPS location.');
+    } finally {
+      setLocating(false);
+    }
   }
 
   function handleResetView() {

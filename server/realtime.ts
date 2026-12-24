@@ -25,9 +25,43 @@ export interface RealtimeEvent {
 
 let wss: WebSocketServer | null = null;
 
+function isAllowedWsOrigin(origin: string | undefined): boolean {
+  if (!origin) return true;
+  const clean = origin.trim().replace(/\/+$/, '');
+  const extra = String(process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  if (extra.includes(clean)) return true;
+  try {
+    const parsed = new URL(clean);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host.endsWith('.vercel.app') ||
+      host.endsWith('.onrender.com') ||
+      host.endsWith('.run.app') ||
+      host === 'localhost' ||
+      host === '127.0.0.1'
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function initRealtimeServer(server: HttpServer) {
   if (wss) return wss;
-  wss = new WebSocketServer({ server, path: '/ws' });
+  wss = new WebSocketServer({
+    server,
+    path: '/ws',
+    verifyClient: ({ origin }, cb) => {
+      if (isAllowedWsOrigin(origin)) {
+        cb(true);
+      } else {
+        cb(false, 403, 'Origin not allowed');
+      }
+    },
+  });
 
   wss.on('connection', (ws) => {
     const aliveState = { isAlive: true };

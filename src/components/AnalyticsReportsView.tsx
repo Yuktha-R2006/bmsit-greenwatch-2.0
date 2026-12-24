@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import '../lib/charts';
 import { Bar, Line } from 'react-chartjs-2';
 import { Download, Printer, Upload } from 'lucide-react';
-import { apiFetch, getAuthToken } from '../lib/api';
+import { apiFetch, getAuthToken, resolveApiUrl } from '../lib/api';
 import type { DashboardStats, LossStats, User } from '../types';
 
 interface AnalyticsReportsViewProps {
@@ -29,7 +29,7 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({
 
   function handleDownload(format: 'csv' | 'geojson') {
     const token = getAuthToken();
-    const url = `/api/export?format=${format}`;
+    const url = resolveApiUrl(`/api/export?format=${format}`);
     if (!token) {
       window.location.href = url;
       return;

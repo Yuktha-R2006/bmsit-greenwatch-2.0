@@ -21,7 +21,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { apiFetch, getAuthToken } from '../lib/api';
+import { apiFetch, getAuthToken, resolveApiUrl } from '../lib/api';
 import { optimizeTreeImageForUpload } from '../lib/imageResize';
 import { AuthenticatedImage } from './AuthenticatedImage';
 import { CameraCaptureModal } from './CameraCaptureModal';
@@ -920,7 +920,7 @@ export const AIHealthAnalysisPanel: React.FC<AIHealthAnalysisPanelProps> = ({
     );
 
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', `/api/trees/${tree.id}/ai-analyze`);
+    xhr.open('POST', resolveApiUrl(`/api/trees/${tree.id}/ai-analyze`));
     const token = getAuthToken();
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
 

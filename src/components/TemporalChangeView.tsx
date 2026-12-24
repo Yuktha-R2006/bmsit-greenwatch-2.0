@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { Calendar, Pause, Play, RotateCcw } from 'lucide-react';
-import { apiFetch } from '../lib/api';
+import { apiFetch, resolveApiUrl } from '../lib/api';
 import { getHealthMeta, type LossStats, type TreeRecord } from '../types';
 
 const BMSIT_CENTER: [number, number] = [13.1337434, 77.5681741];
@@ -87,8 +87,8 @@ export const TemporalChangeView: React.FC<TemporalChangeViewProps> = ({
     }).addTo(map);
 
     Promise.all([
-      fetch('/api/geojson/boundary').then((r) => r.json()),
-      fetch('/api/geojson/buildings').then((r) => r.json()),
+      fetch(resolveApiUrl('/api/geojson/boundary')).then((r) => r.json()),
+      fetch(resolveApiUrl('/api/geojson/buildings')).then((r) => r.json()),
     ])
       .then(([boundary, buildings]) => {
         L.geoJSON(boundary, { style: { color: '#14532D', weight: 2.5, fillOpacity: 0.04, dashArray: '6 4' } }).addTo(map);
