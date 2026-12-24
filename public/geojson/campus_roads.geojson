@@ -1,0 +1,1043 @@
+{
+  "type": "FeatureCollection",
+  "name": "BMSIT_Campus_Roads_OSM",
+  "source": "OpenStreetMap API v0.6",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 80828441,
+        "name": "Campus Internal Road",
+        "highway": "tertiary",
+        "oneway": "no"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5652734,
+            13.1327889
+          ],
+          [
+            77.5652828,
+            13.1331301
+          ],
+          [
+            77.5653718,
+            13.1333947
+          ],
+          [
+            77.5655773,
+            13.133946
+          ],
+          [
+            77.5657371,
+            13.1343683
+          ],
+          [
+            77.5658067,
+            13.1345196
+          ],
+          [
+            77.5658854,
+            13.1346907
+          ],
+          [
+            77.565979,
+            13.1351397
+          ],
+          [
+            77.5659862,
+            13.1351851
+          ],
+          [
+            77.5660384,
+            13.1355176
+          ],
+          [
+            77.5660015,
+            13.135687
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 515292301,
+        "name": "Campus Internal Road",
+        "highway": "service",
+        "oneway": "no"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5687655,
+            13.133231
+          ],
+          [
+            77.5686892,
+            13.1326945
+          ],
+          [
+            77.5686841,
+            13.1326589
+          ],
+          [
+            77.5686458,
+            13.1323891
+          ],
+          [
+            77.5685991,
+            13.1323512
+          ],
+          [
+            77.5684508,
+            13.1323183
+          ],
+          [
+            77.5683839,
+            13.1323157
+          ],
+          [
+            77.566877,
+            13.1329861
+          ],
+          [
+            77.5668548,
+            13.13314
+          ],
+          [
+            77.5668651,
+            13.1340022
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 515292303,
+        "name": "Campus Internal Road",
+        "highway": "service",
+        "oneway": "no"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5696186,
+            13.1334743
+          ],
+          [
+            77.5693356,
+            13.1334431
+          ],
+          [
+            77.5692861,
+            13.1334466
+          ],
+          [
+            77.5691042,
+            13.1334329
+          ],
+          [
+            77.5687949,
+            13.1334097
+          ],
+          [
+            77.5687149,
+            13.1334037
+          ],
+          [
+            77.5684411,
+            13.1333832
+          ],
+          [
+            77.568392,
+            13.1333795
+          ],
+          [
+            77.5675752,
+            13.1333181
+          ],
+          [
+            77.5675956,
+            13.1330925
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 515292305,
+        "name": "Campus Internal Road",
+        "highway": "service",
+        "oneway": "no"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5675752,
+            13.1333181
+          ],
+          [
+            77.5675642,
+            13.1334023
+          ],
+          [
+            77.567543,
+            13.1335633
+          ],
+          [
+            77.5675279,
+            13.1336779
+          ],
+          [
+            77.567515,
+            13.1337764
+          ],
+          [
+            77.5674899,
+            13.1339674
+          ],
+          [
+            77.5669979,
+            13.1339674
+          ],
+          [
+            77.5668651,
+            13.1340022
+          ],
+          [
+            77.5670752,
+            13.134877
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 655778732,
+        "name": "Campus Internal Road",
+        "highway": "service",
+        "oneway": "no"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5692725,
+            13.1344695
+          ],
+          [
+            77.5691414,
+            13.134433
+          ],
+          [
+            77.5682697,
+            13.1346847
+          ],
+          [
+            77.5670975,
+            13.1349733
+          ],
+          [
+            77.5670752,
+            13.134877
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 661634173,
+        "name": "Doddaballapur Road",
+        "highway": "primary",
+        "oneway": "yes"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5696602,
+            13.1336999
+          ],
+          [
+            77.5695062,
+            13.1340865
+          ],
+          [
+            77.5694739,
+            13.1341631
+          ],
+          [
+            77.5693839,
+            13.1343767
+          ],
+          [
+            77.5693489,
+            13.134492
+          ],
+          [
+            77.5692681,
+            13.1347581
+          ],
+          [
+            77.5691228,
+            13.1353052
+          ],
+          [
+            77.569099,
+            13.1353982
+          ],
+          [
+            77.5690711,
+            13.1355189
+          ],
+          [
+            77.5689954,
+            13.1358687
+          ],
+          [
+            77.5689299,
+            13.1362048
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1130857578,
+        "name": "Campus Internal Road",
+        "highway": "service",
+        "oneway": "no"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5674899,
+            13.1339674
+          ],
+          [
+            77.5676121,
+            13.1340973
+          ],
+          [
+            77.5677026,
+            13.1341866
+          ],
+          [
+            77.5679999,
+            13.1342969
+          ],
+          [
+            77.568237,
+            13.1342969
+          ],
+          [
+            77.5684529,
+            13.1341383
+          ],
+          [
+            77.5686688,
+            13.1337937
+          ],
+          [
+            77.5690448,
+            13.1339252
+          ],
+          [
+            77.5692792,
+            13.134028
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1166020134,
+        "name": "Doddaballapur Road",
+        "highway": "primary",
+        "oneway": "yes"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5712605,
+            13.1301655
+          ],
+          [
+            77.5712085,
+            13.130259
+          ],
+          [
+            77.5708727,
+            13.1309318
+          ],
+          [
+            77.5706927,
+            13.1312922
+          ],
+          [
+            77.5706867,
+            13.1313043
+          ],
+          [
+            77.5702762,
+            13.1322462
+          ],
+          [
+            77.5700087,
+            13.1329175
+          ],
+          [
+            77.5699543,
+            13.1330541
+          ],
+          [
+            77.5699207,
+            13.1331384
+          ],
+          [
+            77.569746,
+            13.1334991
+          ],
+          [
+            77.5696602,
+            13.1336999
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1208973671,
+        "name": "Campus Internal Road",
+        "highway": "service",
+        "oneway": "no"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5694201,
+            13.1347034
+          ],
+          [
+            77.5694639,
+            13.1346945
+          ],
+          [
+            77.5695905,
+            13.1346687
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1228824495,
+        "name": "Campus Internal Road",
+        "highway": "residential",
+        "oneway": "no"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5676549,
+            13.1353925
+          ],
+          [
+            77.5669803,
+            13.1355927
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1245220894,
+        "name": "Doddaballapur Road",
+        "highway": "primary",
+        "oneway": "yes"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5690148,
+            13.1363018
+          ],
+          [
+            77.5690636,
+            13.1360456
+          ],
+          [
+            77.5690865,
+            13.1359473
+          ],
+          [
+            77.5691061,
+            13.135874
+          ],
+          [
+            77.5691147,
+            13.1358347
+          ],
+          [
+            77.5692111,
+            13.1354187
+          ],
+          [
+            77.5692371,
+            13.1353225
+          ],
+          [
+            77.5693828,
+            13.1348048
+          ],
+          [
+            77.5694201,
+            13.1347034
+          ],
+          [
+            77.5694662,
+            13.134578
+          ],
+          [
+            77.5694875,
+            13.13452
+          ],
+          [
+            77.5698924,
+            13.1334863
+          ],
+          [
+            77.5699065,
+            13.1334522
+          ],
+          [
+            77.5703815,
+            13.1322995
+          ],
+          [
+            77.5706571,
+            13.1316405
+          ],
+          [
+            77.5707893,
+            13.1313528
+          ],
+          [
+            77.5708631,
+            13.1311637
+          ],
+          [
+            77.5712101,
+            13.1304826
+          ],
+          [
+            77.5712607,
+            13.1303833
+          ],
+          [
+            77.5713016,
+            13.1303014
+          ],
+          [
+            77.5713495,
+            13.1302053
+          ],
+          [
+            77.5713619,
+            13.1301805
+          ],
+          [
+            77.571417,
+            13.1300719
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1308083963,
+        "name": "Campus Internal Road",
+        "highway": "residential",
+        "oneway": "no"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5672263,
+            13.132723
+          ],
+          [
+            77.5675071,
+            13.1325776
+          ],
+          [
+            77.5677763,
+            13.1324382
+          ],
+          [
+            77.5680564,
+            13.1322932
+          ],
+          [
+            77.568326,
+            13.1321536
+          ],
+          [
+            77.568621,
+            13.1320596
+          ],
+          [
+            77.5686631,
+            13.1320507
+          ],
+          [
+            77.5689212,
+            13.131996
+          ],
+          [
+            77.5692086,
+            13.1319351
+          ],
+          [
+            77.5695013,
+            13.1318732
+          ],
+          [
+            77.5697985,
+            13.1318102
+          ],
+          [
+            77.5699231,
+            13.1317838
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1322850343,
+        "name": "Campus Internal Road",
+        "highway": "service",
+        "oneway": "no"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5690448,
+            13.1339252
+          ],
+          [
+            77.5691414,
+            13.134433
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1322850344,
+        "name": "Campus Internal Road",
+        "highway": "service",
+        "oneway": "no"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5670975,
+            13.1349733
+          ],
+          [
+            77.5668745,
+            13.1350349
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1322850345,
+        "name": "Campus Internal Road",
+        "highway": "service",
+        "oneway": "no"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5693489,
+            13.134492
+          ],
+          [
+            77.5692916,
+            13.1344751
+          ],
+          [
+            77.5692725,
+            13.1344695
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1539645777,
+        "name": "Campus Internal Road",
+        "highway": "service",
+        "oneway": "yes"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5695062,
+            13.1340865
+          ],
+          [
+            77.5694038,
+            13.1340329
+          ],
+          [
+            77.5693627,
+            13.1340114
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1539645778,
+        "name": "Campus Internal Road",
+        "highway": "service",
+        "oneway": "yes"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5693209,
+            13.1340952
+          ],
+          [
+            77.5694739,
+            13.1341631
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1539645779,
+        "name": "Campus Internal Road",
+        "highway": "service",
+        "oneway": "yes"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5692792,
+            13.134028
+          ],
+          [
+            77.5693209,
+            13.1340952
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1539645780,
+        "name": "Campus Internal Road",
+        "highway": "service",
+        "oneway": "yes"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5693627,
+            13.1340114
+          ],
+          [
+            77.5692792,
+            13.134028
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1562531309,
+        "name": "Campus Internal Road",
+        "highway": "service",
+        "oneway": "no"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5686688,
+            13.1337937
+          ],
+          [
+            77.5687149,
+            13.1334037
+          ],
+          [
+            77.5687655,
+            13.133231
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1562531310,
+        "name": "Campus Internal Road",
+        "highway": "service",
+        "oneway": "no"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5696186,
+            13.1334743
+          ],
+          [
+            77.5696799,
+            13.133468
+          ],
+          [
+            77.5699065,
+            13.1329145
+          ],
+          [
+            77.5698484,
+            13.1328806
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1562531311,
+        "name": "Campus Internal Road",
+        "highway": "service",
+        "oneway": "no"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5693356,
+            13.1334431
+          ],
+          [
+            77.5694374,
+            13.1332206
+          ],
+          [
+            77.5696808,
+            13.1329526
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1562531312,
+        "name": "Campus Internal Road",
+        "highway": "service",
+        "oneway": "no"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5675956,
+            13.1330925
+          ],
+          [
+            77.56769,
+            13.1329443
+          ],
+          [
+            77.5679345,
+            13.1327447
+          ],
+          [
+            77.5682235,
+            13.132623
+          ],
+          [
+            77.5686841,
+            13.1326589
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1562535850,
+        "name": "Campus Internal Road",
+        "highway": "service",
+        "oneway": "no"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5684529,
+            13.1341383
+          ],
+          [
+            77.5683403,
+            13.1340334
+          ],
+          [
+            77.5683617,
+            13.1337342
+          ],
+          [
+            77.5686688,
+            13.1337937
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1562535851,
+        "name": "Campus Internal Road",
+        "highway": "service",
+        "oneway": "no"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5683617,
+            13.1337342
+          ],
+          [
+            77.568392,
+            13.1333795
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1562535852,
+        "name": "Campus Internal Road",
+        "highway": "service",
+        "oneway": "no"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5683617,
+            13.1337342
+          ],
+          [
+            77.5677636,
+            13.1336939
+          ],
+          [
+            77.5675279,
+            13.1336779
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1562535853,
+        "name": "Campus Internal Road",
+        "highway": "service",
+        "oneway": "no"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.567515,
+            13.1337764
+          ],
+          [
+            77.5676856,
+            13.1337912
+          ],
+          [
+            77.5677636,
+            13.1336939
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1562560458,
+        "name": "Campus Internal Road",
+        "highway": "service",
+        "oneway": "no"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.5690448,
+            13.1339252
+          ],
+          [
+            77.5691042,
+            13.1334329
+          ]
+        ]
+      }
+    }
+  ]
+}

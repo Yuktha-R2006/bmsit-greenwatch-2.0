@@ -1,0 +1,1121 @@
+{
+  "type": "FeatureCollection",
+  "name": "BMSIT_Campus_Buildings_OSM",
+  "source": "OpenStreetMap API v0.6 (verified footprints)",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 3209529440,
+        "name": "Mechanical Workshop",
+        "category": "landmark",
+        "barrier": null
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.5668034,
+          13.1330869
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 3209547553,
+        "name": "BMSIT Entrance Gate 2",
+        "category": "gate",
+        "barrier": "gate"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.5692916,
+          13.1344751
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 11024813435,
+        "name": "Campus Gate",
+        "category": "gate",
+        "barrier": "gate"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.5693627,
+          13.1340114
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 11201531484,
+        "name": "Campus Gate",
+        "category": "gate",
+        "barrier": "gate"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.5694639,
+          13.1346945
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 12240931916,
+        "name": "Campus Gate",
+        "category": "gate",
+        "barrier": "gate"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.5692725,
+          13.1344695
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 14019088961,
+        "name": "Campus Gate",
+        "category": "gate",
+        "barrier": "gate"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.5693209,
+          13.1340952
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 307798007,
+        "name": "Campus Building",
+        "category": "building",
+        "building": "yes",
+        "amenity": null,
+        "leisure": null,
+        "sport": null
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.5664244,
+              13.1331159
+            ],
+            [
+              77.5664838,
+              13.133061
+            ],
+            [
+              77.5663859,
+              13.1329606
+            ],
+            [
+              77.5662303,
+              13.1329556
+            ],
+            [
+              77.5662262,
+              13.1330707
+            ],
+            [
+              77.5663683,
+              13.1330695
+            ],
+            [
+              77.5664244,
+              13.1331159
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 307798241,
+        "name": "BS Narayan Block",
+        "category": "building",
+        "building": "college",
+        "amenity": null,
+        "leisure": null,
+        "sport": null
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.5678081,
+              13.1341782
+            ],
+            [
+              77.5682927,
+              13.1342103
+            ],
+            [
+              77.5683192,
+              13.1338312
+            ],
+            [
+              77.568289,
+              13.1338292
+            ],
+            [
+              77.5682931,
+              13.1337701
+            ],
+            [
+              77.5681838,
+              13.1337628
+            ],
+            [
+              77.5681852,
+              13.1337423
+            ],
+            [
+              77.5678402,
+              13.1337194
+            ],
+            [
+              77.5678081,
+              13.1341782
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 314068089,
+        "name": "Sports Court",
+        "category": "sports_ground",
+        "building": null,
+        "amenity": null,
+        "leisure": "pitch",
+        "sport": "basketball"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.5688634,
+              13.1331544
+            ],
+            [
+              77.5688561,
+              13.1328993
+            ],
+            [
+              77.569351,
+              13.1328
+            ],
+            [
+              77.5693728,
+              13.1331189
+            ],
+            [
+              77.5688634,
+              13.1331544
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 314068090,
+        "name": "BMS School of Architecture",
+        "category": "building",
+        "building": "college",
+        "amenity": null,
+        "leisure": null,
+        "sport": null
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.5682448,
+              13.1324032
+            ],
+            [
+              77.568565,
+              13.1324173
+            ],
+            [
+              77.5685504,
+              13.1326016
+            ],
+            [
+              77.5682157,
+              13.1325945
+            ],
+            [
+              77.5682448,
+              13.1324032
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 314898904,
+        "name": "College Canteen A",
+        "category": "canteen",
+        "building": "yes",
+        "amenity": "cafe",
+        "leisure": null,
+        "sport": null
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.5697128,
+              13.1326936
+            ],
+            [
+              77.5696786,
+              13.1327004
+            ],
+            [
+              77.5696472,
+              13.1327154
+            ],
+            [
+              77.5696208,
+              13.1327376
+            ],
+            [
+              77.5696009,
+              13.1327656
+            ],
+            [
+              77.569589,
+              13.1327976
+            ],
+            [
+              77.5695858,
+              13.1328315
+            ],
+            [
+              77.5695915,
+              13.1328651
+            ],
+            [
+              77.5696068,
+              13.1328979
+            ],
+            [
+              77.5696305,
+              13.1329255
+            ],
+            [
+              77.569661,
+              13.132946
+            ],
+            [
+              77.5696808,
+              13.1329526
+            ],
+            [
+              77.569696,
+              13.1329577
+            ],
+            [
+              77.5697329,
+              13.13296
+            ],
+            [
+              77.5697691,
+              13.1329525
+            ],
+            [
+              77.5698019,
+              13.1329359
+            ],
+            [
+              77.569829,
+              13.1329114
+            ],
+            [
+              77.5698484,
+              13.1328806
+            ],
+            [
+              77.5698586,
+              13.132846
+            ],
+            [
+              77.5698592,
+              13.132812
+            ],
+            [
+              77.5698509,
+              13.1327789
+            ],
+            [
+              77.5698343,
+              13.132749
+            ],
+            [
+              77.5698105,
+              13.1327241
+            ],
+            [
+              77.569781,
+              13.1327058
+            ],
+            [
+              77.5697477,
+              13.1326954
+            ],
+            [
+              77.5697128,
+              13.1326936
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 314899075,
+        "name": "Football/Cricket ground",
+        "category": "sports_ground",
+        "building": null,
+        "amenity": "university",
+        "leisure": null,
+        "sport": null
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.5671138,
+              13.1347947
+            ],
+            [
+              77.5669675,
+              13.1340881
+            ],
+            [
+              77.5670446,
+              13.1339918
+            ],
+            [
+              77.5674848,
+              13.133983
+            ],
+            [
+              77.567544,
+              13.1340413
+            ],
+            [
+              77.5676121,
+              13.1340973
+            ],
+            [
+              77.5676373,
+              13.1341414
+            ],
+            [
+              77.5676729,
+              13.1341785
+            ],
+            [
+              77.5676693,
+              13.1342806
+            ],
+            [
+              77.5676911,
+              13.1343654
+            ],
+            [
+              77.5671632,
+              13.1348313
+            ],
+            [
+              77.5671138,
+              13.1347947
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 314899272,
+        "name": "Champu Complex",
+        "category": "building",
+        "building": "yes",
+        "amenity": null,
+        "leisure": null,
+        "sport": null
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.5694717,
+              13.1349883
+            ],
+            [
+              77.5694634,
+              13.1348593
+            ],
+            [
+              77.5695504,
+              13.134854
+            ],
+            [
+              77.5695588,
+              13.134983
+            ],
+            [
+              77.5694717,
+              13.1349883
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 314899426,
+        "name": "Campus Building",
+        "category": "building",
+        "building": "yes",
+        "amenity": null,
+        "leisure": null,
+        "sport": null
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.5695069,
+              13.1348334
+            ],
+            [
+              77.5694938,
+              13.134761
+            ],
+            [
+              77.5695559,
+              13.1347503
+            ],
+            [
+              77.569569,
+              13.1348228
+            ],
+            [
+              77.5695069,
+              13.1348334
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 314899537,
+        "name": "Sri Hanuman and Sai Baba temple",
+        "category": "building",
+        "building": "yes",
+        "amenity": "place_of_worship",
+        "leisure": null,
+        "sport": null
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.5690494,
+              13.1352048
+            ],
+            [
+              77.5690751,
+              13.135045
+            ],
+            [
+              77.5689268,
+              13.1350258
+            ],
+            [
+              77.5689011,
+              13.1351933
+            ],
+            [
+              77.5690494,
+              13.1352048
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 515289715,
+        "name": "BMSIT",
+        "category": "green_space",
+        "building": null,
+        "amenity": null,
+        "leisure": "park",
+        "sport": null
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.5676363,
+              13.1332937
+            ],
+            [
+              77.567639,
+              13.1332075
+            ],
+            [
+              77.5676685,
+              13.1330847
+            ],
+            [
+              77.5677141,
+              13.1329881
+            ],
+            [
+              77.5678535,
+              13.1328862
+            ],
+            [
+              77.5679555,
+              13.1327686
+            ],
+            [
+              77.5681834,
+              13.1326642
+            ],
+            [
+              77.5683551,
+              13.1326537
+            ],
+            [
+              77.5685026,
+              13.1326694
+            ],
+            [
+              77.5686206,
+              13.132706
+            ],
+            [
+              77.5686609,
+              13.1327373
+            ],
+            [
+              77.5686984,
+              13.1328653
+            ],
+            [
+              77.5687226,
+              13.1329437
+            ],
+            [
+              77.5687306,
+              13.1330063
+            ],
+            [
+              77.5687413,
+              13.1331369
+            ],
+            [
+              77.5687655,
+              13.133231
+            ],
+            [
+              77.5687548,
+              13.133312
+            ],
+            [
+              77.5687038,
+              13.1333929
+            ],
+            [
+              77.5676363,
+              13.1332937
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 515292313,
+        "name": "Campus Green Park",
+        "category": "green_space",
+        "building": null,
+        "amenity": null,
+        "leisure": "park",
+        "sport": null
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.5694522,
+              13.133339
+            ],
+            [
+              77.5694709,
+              13.1332084
+            ],
+            [
+              77.5695487,
+              13.1331901
+            ],
+            [
+              77.5695809,
+              13.1331927
+            ],
+            [
+              77.5695836,
+              13.1331614
+            ],
+            [
+              77.5696212,
+              13.1331379
+            ],
+            [
+              77.5696587,
+              13.1330961
+            ],
+            [
+              77.5696936,
+              13.1330465
+            ],
+            [
+              77.5697204,
+              13.132989
+            ],
+            [
+              77.5697579,
+              13.1329812
+            ],
+            [
+              77.5698143,
+              13.132955
+            ],
+            [
+              77.5698438,
+              13.1329211
+            ],
+            [
+              77.5698947,
+              13.1329367
+            ],
+            [
+              77.5698733,
+              13.1329942
+            ],
+            [
+              77.5698304,
+              13.1331091
+            ],
+            [
+              77.5697928,
+              13.1331744
+            ],
+            [
+              77.5697714,
+              13.1332215
+            ],
+            [
+              77.5697526,
+              13.1332633
+            ],
+            [
+              77.569715,
+              13.1333704
+            ],
+            [
+              77.5694522,
+              13.133339
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 673277381,
+        "name": "BMS School of Architecture Block B",
+        "category": "building",
+        "building": "yes",
+        "amenity": null,
+        "leisure": null,
+        "sport": null
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.5676715,
+              13.1329236
+            ],
+            [
+              77.5677908,
+              13.1328087
+            ],
+            [
+              77.5679102,
+              13.1327303
+            ],
+            [
+              77.5681167,
+              13.132652
+            ],
+            [
+              77.5680743,
+              13.1324639
+            ],
+            [
+              77.5678408,
+              13.1325726
+            ],
+            [
+              77.5676339,
+              13.1326677
+            ],
+            [
+              77.567524,
+              13.1328009
+            ],
+            [
+              77.5676715,
+              13.1329236
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1243491035,
+        "name": "Campus Parking",
+        "category": "parking",
+        "building": null,
+        "amenity": "parking",
+        "leisure": null,
+        "sport": null
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.5687227,
+              13.1343883
+            ],
+            [
+              77.5687601,
+              13.1343269
+            ],
+            [
+              77.5685395,
+              13.1341696
+            ],
+            [
+              77.5687286,
+              13.1339183
+            ],
+            [
+              77.5690241,
+              13.134018
+            ],
+            [
+              77.5690872,
+              13.1343557
+            ],
+            [
+              77.5690241,
+              13.1343346
+            ],
+            [
+              77.5688212,
+              13.1344478
+            ],
+            [
+              77.5687227,
+              13.1343883
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1287042066,
+        "name": "Campus Building",
+        "category": "building",
+        "building": "yes",
+        "amenity": null,
+        "leisure": null,
+        "sport": null
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.5666121,
+              13.1355662
+            ],
+            [
+              77.5668673,
+              13.1355421
+            ],
+            [
+              77.5668392,
+              13.13526
+            ],
+            [
+              77.5665839,
+              13.1352841
+            ],
+            [
+              77.5666121,
+              13.1355662
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1287042067,
+        "name": "Campus Building",
+        "category": "building",
+        "building": "yes",
+        "amenity": null,
+        "leisure": null,
+        "sport": null
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.5666362,
+              13.1351327
+            ],
+            [
+              77.5668681,
+              13.1350751
+            ],
+            [
+              77.5668038,
+              13.1348297
+            ],
+            [
+              77.566572,
+              13.1348872
+            ],
+            [
+              77.5666362,
+              13.1351327
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1287042068,
+        "name": "Campus Building",
+        "category": "building",
+        "building": "yes",
+        "amenity": null,
+        "leisure": null,
+        "sport": null
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.5662728,
+              13.1352567
+            ],
+            [
+              77.5665703,
+              13.1351829
+            ],
+            [
+              77.5664643,
+              13.134778
+            ],
+            [
+              77.5661668,
+              13.1348519
+            ],
+            [
+              77.5662728,
+              13.1352567
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1562531313,
+        "name": "CV Raman Block",
+        "category": "building",
+        "building": "college",
+        "amenity": null,
+        "leisure": null,
+        "sport": null
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.5676409,
+              13.1344883
+            ],
+            [
+              77.567892,
+              13.1346347
+            ],
+            [
+              77.5683359,
+              13.1346165
+            ],
+            [
+              77.5685441,
+              13.1344313
+            ],
+            [
+              77.5684229,
+              13.1342214
+            ],
+            [
+              77.5682472,
+              13.134335
+            ],
+            [
+              77.5679727,
+              13.1343404
+            ],
+            [
+              77.5677804,
+              13.1342662
+            ],
+            [
+              77.5676409,
+              13.1344883
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_id": 1562531600,
+        "name": "Silver Jubilee Block",
+        "category": "building",
+        "building": "college",
+        "amenity": null,
+        "leisure": null,
+        "sport": null
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.5668752,
+              13.1335692
+            ],
+            [
+              77.5670622,
+              13.1335748
+            ],
+            [
+              77.5670683,
+              13.133488
+            ],
+            [
+              77.5672559,
+              13.1335019
+            ],
+            [
+              77.5672755,
+              13.1333029
+            ],
+            [
+              77.567093,
+              13.1332907
+            ],
+            [
+              77.567101,
+              13.1331967
+            ],
+            [
+              77.5668974,
+              13.1331825
+            ],
+            [
+              77.5668752,
+              13.1335692
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "type": "FeatureCollection",
+  "name": "BMSIT_Campus_Boundary_OSM",
+  "metadata": {
+    "source": "OpenStreetMap Nominatim (way/133125316 & way/515289715)",
+    "campus": "BMS Institute of Technology and Management, Avalahalli, Yelahanka, Bengaluru 560064",
+    "center": [13.1337434, 77.5681741]
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-133125316",
+        "name": "BMS Institute of Technology and Management",
+        "layerType": "campus_boundary",
+        "amenity": "college",
+        "address": "Doddaballapur Road, Avalahalli, Yelahanka, Bengaluru 560064"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [77.5659762, 13.1345915],
+            [77.5669149, 13.1347274],
+            [77.566746, 13.1340404],
+            [77.5667647, 13.1329721],
+            [77.5671211, 13.1328149],
+            [77.5686476, 13.1321414],
+            [77.5687978, 13.1328676],
+            [77.5700692, 13.1325907],
+            [77.569721, 13.1334464],
+            [77.5691841, 13.1347326],
+            [77.5689749, 13.1346803],
+            [77.5688408, 13.1346542],
+            [77.5687549, 13.1346333],
+            [77.5669203, 13.1351087],
+            [77.5669566, 13.1354235],
+            [77.5669739, 13.1355737],
+            [77.566577, 13.1356572],
+            [77.5665341, 13.1352759],
+            [77.5662176, 13.1353438],
+            [77.5659762, 13.1345915]
+          ]
+        ]
+      }
+    }
+  ]
+}

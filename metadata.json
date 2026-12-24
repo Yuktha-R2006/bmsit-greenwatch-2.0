@@ -1,0 +1,11 @@
+{
+  "name": "Remix Remix BMSIT Campus Tree Health Inventory",
+  "description": "Environmental Science GIS monitoring, geotagging, and tree health inventory system for BMS Institute of Technology and Management, Yelahanka, Bengaluru.",
+  "requestFramePermissions": [
+    "geolocation",
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
